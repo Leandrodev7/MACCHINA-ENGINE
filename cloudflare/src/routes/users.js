@@ -1,5 +1,6 @@
 import { authenticate } from "../security/auth.js";
 import { UserError,createUser,listUsers,getUser,updateUser } from "../db/users.js";
+import { hashPasswordRemote,PasswordServiceError } from "../security/password-client.js";
 const MANAGE="usuario:gerenciar";
 function json(body,status=200){return Response.json(body,{status,headers:{"Cache-Control":"no-store"}});}
 function userResponse(user){return user?{...user,permissoes:[...user.permissoes].sort()}:null;}
@@ -37,7 +38,7 @@ export async function usersRoute(request,env,pathname){
    if(request.method==="GET")return json((await listUsers(env.DB)).map(userResponse));
    if(request.method==="POST"){
     const data=await body(request);if(!data)return fail(422,"validation_error","Corpo inválido.");
-    return json(userResponse(await createUser(env.DB,data)),201);
+    return json(userResponse(await createUser(env.DB,data,password=>hashPasswordRemote(env,password))),201);
    }
    return fail(405,"method_not_allowed","Método não permitido.",["method"]);
   }
@@ -56,5 +57,5 @@ export async function usersRoute(request,env,pathname){
    return user?json(userResponse(user)):fail(404,"not_found","Usuário não encontrado.",["path","usuario_id"]);
   }
   return fail(405,"method_not_allowed","Método não permitido.",["method"]);
- }catch(error){if(error instanceof UserError)return mapError(error);return fail(500,"internal_error","Não foi possível concluir a operação.");}
+ }catch(error){if(error instanceof UserError)return mapError(error);if(error instanceof PasswordServiceError)return fail(503,"service_unavailable","Serviço de senha temporariamente indisponível.");return fail(500,"internal_error","Não foi possível concluir a operação.");}
 }

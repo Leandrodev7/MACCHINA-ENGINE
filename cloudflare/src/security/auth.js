@@ -1,5 +1,5 @@
 import { findUserForLogin, createSession, findSessionByTokenHash, revokeSession, reserveLoginAttempt, clearLoginAttempts } from "../db/identity.js";
-import { hashPassword, verifyPassword } from "./password.js";
+import { verifyPasswordRemote } from "./password-client.js";
 import { generateSessionToken, hashSessionToken, hashLoginAttemptKey } from "./tokens.js";
 
 const SESSION_SECONDS = 1800;
@@ -48,9 +48,9 @@ export async function login(request, env) {
   const storedHash = user?.senha_hash || FAKE_PASSWORD_HASH;
   let passwordMatches = false;
   try {
-    passwordMatches = await verifyPassword(body.senha, storedHash);
+    passwordMatches = await verifyPasswordRemote(env, body.senha, storedHash);
   } catch {
-    passwordMatches = false;
+    return errorResponse(503, "password_service_unavailable", "Serviço de autenticação temporariamente indisponível.");
   }
 
   if (!user || !user.ativo || !passwordMatches) {
