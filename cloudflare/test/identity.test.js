@@ -10,10 +10,11 @@ import {
 } from "../src/db/identity.js";
 
 const migration = readFileSync(fileURLToPath(new URL("../migrations/0001_identity_catalog.sql", import.meta.url)), "utf8");
+const passwordMigration=readFileSync(fileURLToPath(new URL("../migrations/0007_password_change_required.sql",import.meta.url)),"utf8");
 
 function createD1TestAdapter() {
   const sqlite = new DatabaseSync(":memory:");
-  sqlite.exec(migration);
+  sqlite.exec(migration);sqlite.exec(passwordMigration);
   return {
     prepare(sql) {
       return {

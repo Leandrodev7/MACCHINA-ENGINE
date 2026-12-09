@@ -10,8 +10,9 @@ import { createSession } from "../src/db/identity.js";
 import { hashSessionToken } from "../src/security/tokens.js";
 
 const migration=readFileSync(fileURLToPath(new URL("../migrations/0001_identity_catalog.sql",import.meta.url)),"utf8");
+const passwordMigration=readFileSync(fileURLToPath(new URL("../migrations/0007_password_change_required.sql",import.meta.url)),"utf8");
 function createD1TestAdapter(){
- const sqlite=new DatabaseSync(":memory:");sqlite.exec("PRAGMA foreign_keys=ON");sqlite.exec(migration);
+ const sqlite=new DatabaseSync(":memory:");sqlite.exec("PRAGMA foreign_keys=ON");sqlite.exec(migration);sqlite.exec(passwordMigration);sqlite.exec(passwordMigration);
  return{
   prepare(sql){
    const statement=sqlite.prepare(sql);
