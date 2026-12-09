@@ -280,6 +280,7 @@ export async function deactivateProduct(db, productId, reason, userId) {
         AND desativado_por_usuario_id = ?1
         AND desativado_em = ?2
         AND motivo_desativacao = 'produto desativado'
+        AND changes() > 0
     `).bind(userId, stamp, productId)
   ]);
 
