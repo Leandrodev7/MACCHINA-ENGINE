@@ -49,17 +49,34 @@ function error(error) {
   return fail(status, type, message);
 }
 export async function referencesRoute(request, env, pathname, url) {
-  if (!pathname.startsWith("/api/referencias/")) return null;
-  if (!env.DB) return fail(503, "service_unavailable", "Serviço indisponível.");
   const parts = pathname.split("/").filter(Boolean);
-  if (parts.length < 3 || parts.length > 5 || !VALID_ENTITIES.has(parts[2])) {
+  if (parts[0] !== "api") return null;
+
+  let entity = null;
+  let routeParts = [];
+  if (parts[1] === "referencias") {
+    entity = parts[2] || null;
+    routeParts = parts.slice(3);
+  } else if (VALID_ENTITIES.has(parts[1])) {
+    // Compatibilidade com os caminhos consumidos pelo frontend original.
+    entity = parts[1];
+    routeParts = parts.slice(2);
+  } else {
+    return null;
+  }
+
+  if (!entity || !VALID_ENTITIES.has(entity) || routeParts.length > 2) {
     return fail(404, "not_found", "Rota não encontrada.");
   }
-  const entity = parts[2];
-  const id = parts[3] ? positiveId(parts[3]) : null;
-  if (parts[3] && !id) return fail(422, "validation_error", "Identificador inválido.", ["path", "registro_id"]);
+  if (!env.DB) return fail(503, "service_unavailable", "Serviço indisponível.");
+
+  const id = routeParts[0] ? positiveId(routeParts[0]) : null;
+  if (routeParts[0] && !id) {
+    return fail(422, "validation_error", "Identificador inválido.", ["path", "registro_id"]);
+  }
+
   try {
-    if (!id && parts.length === 3) {
+    if (routeParts.length === 0) {
       if (request.method === "GET") {
         const auth = await session(request, env, READ);
         if (auth.response) return auth.response;
@@ -78,28 +95,34 @@ export async function referencesRoute(request, env, pathname, url) {
         const auth = await session(request, env, MANAGE);
         if (auth.response) return auth.response;
         const data = await body(request);
-        if (!data || Object.keys(data).length !== 1 || typeof data.nome !== "string") return fail(422, "validation_error", "Dados da referência inválidos.");
+        if (!data || Object.keys(data).length !== 1 || typeof data.nome !== "string") {
+          return fail(422, "validation_error", "Dados da referência inválidos.");
+        }
         return json(await createReference(env.DB, entity, data.nome, auth.session.id), 201);
       }
       return fail(405, "method_not_allowed", "Método não permitido.", ["method"]);
     }
-    const history = parts[4] === "historico";
-    const reactivate = parts[4] === "reativar";
-    if (history && parts.length === 5) {
+
+    const history = routeParts[1] === "historico";
+    const reactivate = routeParts[1] === "reativar";
+    if (history && routeParts.length === 2) {
       if (request.method !== "GET") return fail(405, "method_not_allowed", "Método não permitido.", ["method"]);
       const auth = await session(request, env, READ);
       if (auth.response) return auth.response;
-      if (!await getReference(env.DB, entity, id)) return fail(404, "not_found", "Registro não encontrado.", ["path", "registro_id"]);
+      if (!await getReference(env.DB, entity, id)) {
+        return fail(404, "not_found", "Registro não encontrado.", ["path", "registro_id"]);
+      }
       return json(await referenceHistory(env.DB, entity, id));
     }
-    if (reactivate && parts.length === 5) {
+    if (reactivate && routeParts.length === 2) {
       if (request.method !== "POST") return fail(405, "method_not_allowed", "Método não permitido.", ["method"]);
       const auth = await session(request, env, MANAGE);
       if (auth.response) return auth.response;
       const result = await reactivateReference(env.DB, entity, id, auth.session.id);
       return result ? json(result) : fail(404, "not_found", "Registro não encontrado.", ["path", "registro_id"]);
     }
-    if (parts.length !== 4) return fail(404, "not_found", "Rota não encontrada.");
+    if (routeParts.length !== 1) return fail(404, "not_found", "Rota não encontrada.");
+
     if (request.method === "GET") {
       const auth = await session(request, env, READ);
       if (auth.response) return auth.response;
@@ -110,7 +133,9 @@ export async function referencesRoute(request, env, pathname, url) {
       const auth = await session(request, env, MANAGE);
       if (auth.response) return auth.response;
       const data = await body(request);
-      if (!data || Object.keys(data).length !== 1 || typeof data.nome !== "string") return fail(422, "validation_error", "Dados da referência inválidos.");
+      if (!data || Object.keys(data).length !== 1 || typeof data.nome !== "string") {
+        return fail(422, "validation_error", "Dados da referência inválidos.");
+      }
       const result = await updateReference(env.DB, entity, id, data.nome, auth.session.id);
       return result ? json(result) : fail(404, "not_found", "Registro não encontrado.", ["path", "registro_id"]);
     }
@@ -118,9 +143,12 @@ export async function referencesRoute(request, env, pathname, url) {
       const auth = await session(request, env, MANAGE);
       if (auth.response) return auth.response;
       const data = await body(request);
-      if (!data || Object.keys(data).length !== 1 || typeof data.motivo !== "string") return fail(422, "validation_error", "Informe o motivo da desativação.");
+      if (!data || Object.keys(data).length !== 1 || typeof data.motivo !== "string") {
+        return fail(422, "validation_error", "Informe o motivo da desativação.");
+      }
       const result = await deactivateReference(env.DB, entity, id, data.motivo, auth.session.id);
-      return result ? new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } }) : fail(404, "not_found", "Registro não encontrado.", ["path", "registro_id"]);
+      return result ? new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } }) :
+        fail(404, "not_found", "Registro não encontrado.", ["path", "registro_id"]);
     }
     return fail(405, "method_not_allowed", "Método não permitido.", ["method"]);
   } catch (e) {
