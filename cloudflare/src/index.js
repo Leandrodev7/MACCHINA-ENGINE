@@ -35,6 +35,7 @@ function json(body, status = 200, extraHeaders = {}) {
 import { authRoute } from "./security/auth.js";
 import { productsRoute } from "./routes/products.js";
 import { referencesRoute } from "./routes/references.js";
+import { stockRoute } from "./routes/stock.js";
 
 async function handleApi(request, env) {
   const url = new URL(request.url);
@@ -47,6 +48,9 @@ async function handleApi(request, env) {
 
   const referencesResponse = await referencesRoute(request, env, url.pathname, url);
   if (referencesResponse) return withSecurityHeaders(referencesResponse);
+
+  const stockResponse = await stockRoute(request, env, url.pathname, url);
+  if (stockResponse) return withSecurityHeaders(stockResponse);
 
   if (url.pathname === "/api/health") {
     if (request.method !== "GET") {
