@@ -2,6 +2,7 @@ import { authenticate } from "../security/auth.js";
 import { UserError,createUser,listUsers,getUser,updateUser } from "../db/users.js";
 const MANAGE="usuario:gerenciar";
 function json(body,status=200){return Response.json(body,{status,headers:{"Cache-Control":"no-store"}});}
+function userResponse(user){return user?{...user,permissoes:[...user.permissoes].sort()}:null;}
 function fail(status,type,message,loc=["body"]){return json({detail:[{type,loc,msg:message}]},status);}
 function id(value){if(!/^[1-9]\d{0,14}$/.test(value))return null;const n=Number(value);return Number.isSafeInteger(n)?n:null;}
 async function permission(request,env){
@@ -33,10 +34,10 @@ export async function usersRoute(request,env,pathname){
  try{
   if(pathname==="/api/usuarios"||pathname==="/api/usuarios/"){
    const auth=await permission(request,env);if(auth.response)return auth.response;
-   if(request.method==="GET")return json(await listUsers(env.DB));
+   if(request.method==="GET")return json((await listUsers(env.DB)).map(userResponse));
    if(request.method==="POST"){
     const data=await body(request);if(!data)return fail(422,"validation_error","Corpo inválido.");
-    return json(await createUser(env.DB,data),201);
+    return json(userResponse(await createUser(env.DB,data)),201);
    }
    return fail(405,"method_not_allowed","Método não permitido.",["method"]);
   }
@@ -47,12 +48,12 @@ export async function usersRoute(request,env,pathname){
   if(request.method==="GET"){
    const user=await getUser(env.DB,userId);
    if(!user)return fail(404,"not_found","Usuário não encontrado.",["path","usuario_id"]);
-   return json(user);
+   return json(userResponse(user));
   }
   if(request.method==="PATCH"){
    const data=await body(request);if(!data)return fail(422,"validation_error","Corpo inválido.");
    const user=await updateUser(env.DB,userId,data,auth.session.id);
-   return user?json(user):fail(404,"not_found","Usuário não encontrado.",["path","usuario_id"]);
+   return user?json(userResponse(user)):fail(404,"not_found","Usuário não encontrado.",["path","usuario_id"]);
   }
   return fail(405,"method_not_allowed","Método não permitido.",["method"]);
  }catch(error){if(error instanceof UserError)return mapError(error);return fail(500,"internal_error","Não foi possível concluir a operação.");}

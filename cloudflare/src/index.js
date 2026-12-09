@@ -37,6 +37,7 @@ import { productsRoute } from "./routes/products.js";
 import { referencesRoute } from "./routes/references.js";
 import { stockRoute } from "./routes/stock.js";
 import { vehiclesRoute } from "./routes/vehicles.js";
+import { usersRoute } from "./routes/users.js";
 
 
 async function handleApi(request, env) {
@@ -56,6 +57,9 @@ async function handleApi(request, env) {
 
   const vehiclesResponse = await vehiclesRoute(request, env, url.pathname, url);
   if (vehiclesResponse) return withSecurityHeaders(vehiclesResponse);
+
+  const usersResponse = await usersRoute(request, env, url.pathname);
+  if (usersResponse) return withSecurityHeaders(usersResponse);
 
   if (url.pathname === "/api/health") {
     if (request.method !== "GET") {
