@@ -62,7 +62,7 @@ test("falha de D1 mantém readiness indisponível", async () => {
 test("rotas de API desconhecidas retornam 404 JSON", async () => {
   const response = await worker.fetch(request("/api/admin"), {});
   assert.equal(response.status, 404);
-  assert.match(response.headers.get("content-type"), /application\/json/);
+  assert.ok(response.headers.get("content-type").includes("application/json"));
 });
 
 test("frontend recebe cabeçalhos de segurança", async () => {
