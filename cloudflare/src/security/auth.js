@@ -102,7 +102,7 @@ async function changePassword(request,env){
   typeof body.senha_atual!=="string"||typeof body.senha_nova!=="string"||
   body.senha_atual.length<1||body.senha_atual.length>128||
   body.senha_nova.length<8||body.senha_nova.length>128||
-  !/\\p{L}/u.test(body.senha_nova)||!/\\p{N}/u.test(body.senha_nova)||! /[^\\p{L}\\p{N}]/u.test(body.senha_nova)){
+  !/\p{L}/u.test(body.senha_nova)||!/\p{N}/u.test(body.senha_nova)||!/[^\p{L}\p{N}]/u.test(body.senha_nova)){
   return errorResponse(422,"validation_error","A nova senha deve conter letras, números e caractere especial.");
  }
  if(body.senha_atual===body.senha_nova)return errorResponse(422,"validation_error","A nova senha deve ser diferente da senha atual.");
