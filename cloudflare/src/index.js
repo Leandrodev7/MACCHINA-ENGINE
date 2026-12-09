@@ -9,6 +9,17 @@ const SECURITY_HEADERS = {
   "Strict-Transport-Security": "max-age=31536000; includeSubDomains"
 };
 
+function withSecurityHeaders(response) {
+  const headers = new Headers(response.headers);
+  for (const [name, value] of Object.entries(SECURITY_HEADERS)) headers.set(name, value);
+  headers.set("Cache-Control", "no-store");
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers
+  });
+}
+
 function json(body, status = 200, extraHeaders = {}) {
   return new Response(JSON.stringify(body), {
     status,
@@ -21,8 +32,17 @@ function json(body, status = 200, extraHeaders = {}) {
   });
 }
 
+import { authRoute } from "./security/auth.js";
+import { productsRoute } from "./routes/products.js";
+
 async function handleApi(request, env) {
   const url = new URL(request.url);
+
+  const authResponse = await authRoute(request, env, url.pathname);
+  if (authResponse) return withSecurityHeaders(authResponse);
+
+  const productsResponse = await productsRoute(request, env, url.pathname, url);
+  if (productsResponse) return withSecurityHeaders(productsResponse);
 
   if (url.pathname === "/api/health") {
     if (request.method !== "GET") {
