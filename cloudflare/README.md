@@ -37,13 +37,13 @@ Neon Free inclui 1 milhão de invocações, 10 active Capacity-Hours e 400 waiti
 | `0006_quote_workflow.sql` | Orçamentos, itens, histórico e versões imutáveis |
 | `0007_password_change_required.sql` | Exigência de troca de senha no primeiro acesso |
 
-A migration D1 `0006_quote_workflow.sql` é específica desta branch e não substitui a migration PostgreSQL local 0006. Históricos de produtos, referências, veículos, compatibilidades, movimentações e orçamentos bloqueiam UPDATE e DELETE por trigger.
+As migrations D1 `0006_quote_workflow.sql` e `0007_password_change_required.sql` são específicas desta branch e não substituem a migration PostgreSQL local 0006. Históricos de produtos, referências, veículos, compatibilidades, movimentações e orçamentos bloqueiam UPDATE e DELETE por trigger.
 
 ## Validação automatizada
 
 Último CI confirmado no commit `a22f95c71a416fe6bc1afcb7f037b93028af51bc`:
 
-- 98 testes Worker/D1 aprovados.
+- 99 testes Worker/D1 aprovados.
 - 3 testes Neon Argon2id aprovados.
 - Sintaxe do frontend JavaScript validada no CI.
 - Bundle Worker validado sem deploy.
