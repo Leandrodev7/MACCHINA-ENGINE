@@ -108,3 +108,22 @@ test("rota de produtos sem D1 falha fechada", async () => {
   const response = await worker.fetch(request("/api/produtos"), {});
   assert.equal(response.status, 503);
 });
+
+test("referências sem D1 falham fechadas", async () => {
+  const response = await worker.fetch(request("/api/referencias/categorias"), {});
+  assert.equal(response.status, 503);
+});
+
+test("referências exigem permissão no servidor", async () => {
+  const db = { prepare() { throw new Error("consulta não esperada sem token"); } };
+  const response = await worker.fetch(request("/api/referencias/categorias"), { DB: db });
+  assert.equal(response.status, 401);
+  assert.ok(response.headers.get("content-security-policy"));
+});
+
+test("resumo de estoque exige autenticação no servidor", async () => {
+  const db = { prepare() { throw new Error("consulta não esperada sem token"); } };
+  const response = await worker.fetch(request("/api/estoque/resumo"), { DB: db });
+  assert.equal(response.status, 401);
+  assert.ok(response.headers.get("content-security-policy"));
+});
