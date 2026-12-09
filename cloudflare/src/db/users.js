@@ -1,5 +1,3 @@
-import { hashPassword } from "../security/password.js";
-
 export class UserError extends Error {
   constructor(code){super(code);this.name="UserError";this.code=code;}
 }
@@ -41,13 +39,14 @@ export async function getUser(db,userId){
 export async function listUsers(db){
  return loadUsers(db);
 }
-export async function createUser(db,input,hashFn=hashPassword){
+export async function createUser(db,input,hashFn){
   if(!input||typeof input!=="object"||Array.isArray(input)||
     Object.keys(input).some(k=>!["login","senha","papel"].includes(k))||
     typeof input.papel!=="string"||!["administrador","operador"].includes(input.papel))
     throw new UserError("invalid_body");
   const login=normalizeLogin(input.login);
   const password=validatePassword(input.senha);
+  if(typeof hashFn!=="function")throw new UserError("password_service_unavailable");
   const hash=await hashFn(password);
   const stamp=new Date().toISOString();
   try{

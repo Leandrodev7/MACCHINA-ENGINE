@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 import { createUser,listUsers,getUser,updateUser,UserError } from "../src/db/users.js";
-import { verifyPassword } from "../src/security/password.js";
+import { hashPassword,verifyPassword } from "../src/security/password.js";
 
 const migration=readFileSync(fileURLToPath(new URL("../migrations/0001_identity_catalog.sql",import.meta.url)),"utf8");
 function createD1TestAdapter(){
@@ -38,7 +38,7 @@ function seedUser(db,login,role){
 
 test("cria usuário com login normalizado e hash Argon2id",async()=>{
  const db=createD1TestAdapter();
- const user=await createUser(db,{login:" Operador_01 ",senha:"SenhaForte123!",papel:"operador"});
+ const user=await createUser(db,{login:" Operador_01 ",senha:"SenhaForte123!",papel:"operador"},hashPassword);
  assert.equal(user.login,"operador_01");assert.equal(user.papel,"operador");assert.equal(user.ativo,true);
  assert.ok(user.permissoes.has("estoque:movimentar"));assert.ok(!user.permissoes.has("usuario:gerenciar"));
  const stored=db.raw.prepare("SELECT senha_hash FROM usuarios WHERE id=?").get(user.id).senha_hash;
@@ -48,10 +48,10 @@ test("cria usuário com login normalizado e hash Argon2id",async()=>{
 
 test("rejeita login, senha fraca, papel e campos não permitidos",async()=>{
  const db=createD1TestAdapter();
- await assert.rejects(()=>createUser(db,{login:"x",senha:"Senha123!",papel:"operador"}),e=>e instanceof UserError&&e.code==="invalid_login");
- await assert.rejects(()=>createUser(db,{login:"user01",senha:"somenteletras",papel:"operador"}),e=>e instanceof UserError&&e.code==="weak_password");
- await assert.rejects(()=>createUser(db,{login:"user01",senha:"Senha123!",papel:"root"}),e=>e instanceof UserError&&e.code==="invalid_body");
- await assert.rejects(()=>createUser(db,{login:"user01",senha:"Senha123!",papel:"operador",ativo:true}),e=>e instanceof UserError&&e.code==="invalid_body");
+ await assert.rejects(()=>createUser(db,{login:"x",senha:"Senha123!",papel:"operador"},hashPassword),e=>e instanceof UserError&&e.code==="invalid_login");
+ await assert.rejects(()=>createUser(db,{login:"user01",senha:"somenteletras",papel:"operador"},hashPassword),e=>e instanceof UserError&&e.code==="weak_password");
+ await assert.rejects(()=>createUser(db,{login:"user01",senha:"Senha123!",papel:"root"},hashPassword),e=>e instanceof UserError&&e.code==="invalid_body");
+ await assert.rejects(()=>createUser(db,{login:"user01",senha:"Senha123!",papel:"operador",ativo:true},hashPassword),e=>e instanceof UserError&&e.code==="invalid_body");
  db.close();
 });
 

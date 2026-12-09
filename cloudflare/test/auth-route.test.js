@@ -50,7 +50,7 @@ const request=(path,method="GET",body=null,headers={})=>new Request(`https://mac
 
 test("login cria sessão hash-only, autentica, retorna permissões e revoga no logout",async()=>{
  const db=createD1TestAdapter();
- const user=await createUser(db,{login:"admin",senha:"SenhaForte123!",papel:"administrador"});
+ const user=await createUser(db,{login:"admin",senha:"SenhaForte123!",papel:"administrador"},hashPassword);
  const login=await worker.fetch(request("/api/auth/login","POST",{login:"admin",senha:"SenhaForte123!"}),{DB:db,...argonEnv});
  assert.equal(login.status,200);
  assert.ok(login.headers.get("content-security-policy"));
@@ -72,7 +72,7 @@ test("login cria sessão hash-only, autentica, retorna permissões e revoga no l
 
 test("login inválido retorna erro genérico e não cria sessão",async()=>{
  const db=createD1TestAdapter();
- await createUser(db,{login:"admin",senha:"SenhaForte123!",papel:"administrador"});
+ await createUser(db,{login:"admin",senha:"SenhaForte123!",papel:"administrador"},hashPassword);
  const response=await worker.fetch(request("/api/auth/login","POST",{login:"admin",senha:"SenhaErrada123!"}),{DB:db,...argonEnv});
  assert.equal(response.status,401);
  const body=await response.json();
