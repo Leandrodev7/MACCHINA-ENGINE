@@ -50,3 +50,26 @@ Os testes Node validam geração/verificação e rejeição de parâmetros difer
 ## Testes de schema
 
 `test/schema.test.js` executa a migração em SQLite embutido do Node 22 e verifica tabelas, permissões do operador, índice parcial, FKs e imutabilidade do histórico de produtos.
+
+## Catálogo de produtos
+
+O módulo `src/db/products.js` implementa operações D1 para:
+
+- criação com normalização e validação do SKU;
+- consulta por ID, SKU e código de barras;
+- listagem com filtros, paginação e ordenação por allowlist;
+- atualização com histórico;
+- desativação condicionada a saldo zero, com desativação e histórico das compatibilidades;
+- histórico do produto.
+
+As referências de categoria, marca e fabricante são verificadas quanto à existência e ao estado ativo. A própria instrução de escrita também verifica o estado ativo para reduzir a janela de concorrência entre validação e gravação.
+
+## Migration 0002
+
+`migrations/0002_vehicle_stock_compatibility.sql` cria veículos, saldos de estoque e compatibilidades, com índices e histórico append-only de compatibilidade. Ela ainda não implementa movimentações de estoque, conferência, idempotência de operação, nem todos os históricos e constraints do PostgreSQL.
+
+## CI
+
+A execução GitHub Actions `48343867062` concluiu com sucesso no commit `8e3e9ce8821dd2a0bac1bd09029b3312768b17da`: 33 testes aprovados, 0 falhas e 0 ignorados.
+
+O módulo de produtos ainda não está conectado às rotas HTTP. Autenticação e autorização precisam ser ligadas ao Worker antes de expor operações. Não publicar nem configurar D1 de produção nesta etapa.
