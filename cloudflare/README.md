@@ -32,3 +32,21 @@ npm test
 ## Importante
 
 A API ainda não possui endpoints operacionais. Não implantar como sistema pronto para uso. O endpoint `/api/ready` deve ser usado como verificação de prontidão, não apenas `/api/health`.
+
+## Identidade e catálogo: primeira migração D1
+
+Arquivo: `migrations/0001_identity_catalog.sql`.
+
+Inclui uma base SQLite/D1 para papéis, permissões, usuários, sessões, tentativas de login, categorias, marcas, fabricantes, produtos e histórico de produto. Inclui índice parcial de código de barras, FKs, checks e triggers que bloqueiam UPDATE/DELETE no histórico. O seed cria apenas papéis e permissões, nunca usuário ou senha padrão.
+
+Essa migração é deliberadamente parcial. Ainda faltam fornecedores, estoque, movimentações, veículos, compatibilidades, orçamentos e os respectivos históricos. A migration local 0006 também precisa ser reconciliada antes de consolidar o schema.
+
+## Hash de senha
+
+`src/security/password.js` usa Argon2id via WebAssembly (`hash-wasm`) e preserva o perfil do backend Python: Argon2id v=19, m=65536 KiB, t=3, p=4, hash de 32 bytes e salt aleatório de 16 bytes. A representação PHC é mantida para permitir verificação de hashes existentes, sujeita à validação de compatibilidade cruzada com um hash real do banco local.
+
+Os testes Node validam geração/verificação e rejeição de parâmetros diferentes. Isso ainda não comprova o limite de CPU de 10 ms do Workers Free. O benchmark no runtime Cloudflare é um bloqueio obrigatório antes de habilitar login em produção. Não reduzir parâmetros para contornar esse limite.
+
+## Testes de schema
+
+`test/schema.test.js` executa a migração em SQLite embutido do Node 22 e verifica tabelas, permissões do operador, índice parcial, FKs e imutabilidade do histórico de produtos.
