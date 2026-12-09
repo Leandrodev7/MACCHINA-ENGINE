@@ -93,9 +93,22 @@ export async function registerMovement(db, input) {
     results = await db.batch([
       db.prepare(`
         INSERT INTO estoques(produto_id, saldo, atualizado_em)
-        SELECT id, 0, ?1 FROM produtos WHERE id = ?2 AND ativo = 1
+        SELECT p.id, 0, ?1 FROM produtos p
+        WHERE p.id = ?2 AND p.ativo = 1
+          AND (?3 <> 'inventario' OR NOT EXISTS (
+            SELECT 1 FROM movimentacoes_estoque m WHERE m.produto_id = p.id
+          ))
+          AND (?4 IS NULL OR EXISTS (
+            SELECT 1 FROM movimentacoes_estoque o
+            WHERE o.id = ?4 AND o.produto_id = p.id
+          ))
+          AND (CASE WHEN ?3 = 'entrada'
+                    THEN COALESCE((SELECT saldo FROM estoques WHERE produto_id = p.id),0) + ?5
+                    WHEN ?3 = 'saida'
+                    THEN COALESCE((SELECT saldo FROM estoques WHERE produto_id = p.id),0) - ?5
+                    ELSE ?5 END) BETWEEN 0 AND 2147483647
         ON CONFLICT(produto_id) DO NOTHING
-      `).bind(stamp, data.produto_id),
+      `).bind(stamp, data.produto_id, data.tipo, data.movimentacao_origem_id, data.quantidade),
       db.prepare(`
         INSERT INTO movimentacoes_estoque
           (produto_id, tipo, quantidade, saldo_anterior, saldo_posterior, motivo,
