@@ -157,3 +157,12 @@ test("gestão de usuários exige D1 e permissão administrativa", async () => {
   assert.equal(response.status, 401);
   assert.ok(response.headers.get("content-security-policy"));
 });
+
+test("orçamentos exigem autenticação e permissão no servidor", async () => {
+  const noDb = await worker.fetch(request("/api/orcamentos/"), {});
+  assert.equal(noDb.status, 503);
+  const db = { prepare() { throw new Error("consulta não esperada sem token"); } };
+  const response = await worker.fetch(request("/api/orcamentos/"), { DB: db });
+  assert.equal(response.status, 401);
+  assert.ok(response.headers.get("content-security-policy"));
+});
