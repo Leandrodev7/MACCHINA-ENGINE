@@ -93,7 +93,7 @@ test("endpoint de identidade exige autenticação", async () => {
   const db = { prepare() { throw new Error("não deveria consultar banco sem token"); } };
   const response = await worker.fetch(request("/api/auth/me"), { DB: db });
   assert.equal(response.status, 401);
-  assert.match(response.headers.get("content-type"), /application\\/json/);
+  assert.ok(response.headers.get("content-type").includes("application/json"));
   assert.ok(response.headers.get("content-security-policy"));
 });
 
