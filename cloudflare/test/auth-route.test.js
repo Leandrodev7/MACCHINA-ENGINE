@@ -105,6 +105,7 @@ test("criação administrativa de usuário usa Argon2 remoto e não expõe hash"
  assert.equal(response.status,201);
  const body=await response.json();
  assert.equal(body.login,"operador02");
+ assert.equal(body.deve_trocar_senha,true);
  assert.ok(Array.isArray(body.permissoes));
  assert.equal(Object.hasOwn(body,"senha_hash"),false);
  const stored=db.raw.prepare("SELECT senha_hash FROM usuarios WHERE id=?").get(body.id).senha_hash;
@@ -158,5 +159,17 @@ test("troca de senha rejeita senha atual incorreta e senha repetida",async()=>{
  },headers),{DB:db,...argonEnv});
  assert.equal(same.status,422);
  assert.equal(db.raw.prepare("SELECT deve_trocar_senha FROM usuarios WHERE login='operador'").get().deve_trocar_senha,1);
+ db.close();
+});
+
+test("login de usuário inexistente mantém erro genérico e não cria sessão",async()=>{
+ const db=createD1TestAdapter();
+ const response=await worker.fetch(request("/api/auth/login","POST",{
+  login:"naoexiste",senha:"SenhaQualquer123!"
+ }),{DB:db,...argonEnv});
+ assert.equal(response.status,401);
+ const body=await response.json();
+ assert.equal(body.detail[0].msg,"Credenciais inválidas.");
+ assert.equal(db.raw.prepare("SELECT COUNT(*) AS total FROM sessoes").get().total,0);
  db.close();
 });
