@@ -1,81 +1,57 @@
-# MACCHINA ENGINE no Cloudflare Workers
+# MACCHINA ENGINE | migração Cloudflare Workers + D1
 
-Esta pasta inicia a camada de hospedagem do frontend e o runtime HTTP da API. A migração funcional ainda não está concluída.
+Esta branch contém a implementação JavaScript em andamento. A aplicação original permanece preservada na `main`. O frontend HTML/CSS/JavaScript é servido como asset estático pelo Worker; a API e a persistência estão sendo portadas para JavaScript e SQLite/D1.
 
-## Estado implementado
+## O que já está implementado
 
-- Worker JavaScript sem dependência de framework.
-- Frontend servido a partir de `../frontend`, preservando HTML, CSS e JavaScript existentes.
-- `GET /api/health` para liveness.
-- `GET /api/ready` para readiness real do D1. Sem binding ou sem banco acessível, responde 503.
-- Cabeçalhos de segurança e respostas de API sem cache.
-- Sem CORS aberto, sem credenciais, sem dados fictícios e sem fallback que declare o banco saudável indevidamente.
+- Worker sem framework, com health/readiness e cabeçalhos de segurança.
+- Sessões Bearer com token aleatório de 256 bits, persistência somente do SHA-256, expiração e revogação.
+- Autenticação Argon2id via WebAssembly, preservando o perfil de hash do backend Python.
+- Autorização no servidor por permissão de papel.
+- Produtos: criação, consulta, filtros, paginação, atualização, desativação, reativação e histórico.
+- Referências: categorias, marcas, fabricantes e fornecedores, com CRUD, desativação, reativação e histórico.
+- Estoque: ledger append-only, inventário inicial, entrada, saída, ajuste, idempotência por chave, saldo transacional, consulta, resumo e conferência.
+- Veículos: CRUD, filtros, desativação, reativação e histórico.
+- Compatibilidades: confirmação explícita, consulta, revogação e histórico. Desativar produto ou veículo encerra vínculos ativos e registra histórico na mesma transação.
 
-## Testes locais do Worker
+## Migrations D1 presentes
 
-Com Node.js instalado:
+| Arquivo | Conteúdo |
+|---|---|
+| `0001_identity_catalog.sql` | Identidade, papéis, permissões, sessões, categorias, marcas, fabricantes, produtos e histórico de produtos |
+| `0002_vehicle_stock_compatibility.sql` | Veículos, saldos, compatibilidades e histórico de compatibilidades |
+| `0003_reference_history.sql` | Fornecedores e histórico de referências |
+| `0004_stock_movements.sql` | Movimentações imutáveis, constraints, índices e trigger de atualização do saldo |
+| `0005_vehicle_history.sql` | Histórico append-only de veículos |
+
+As migrations usam SQLite/D1, FKs, checks, índices e triggers. Os históricos de produto, referência, compatibilidade, veículo e movimentação bloqueiam UPDATE e DELETE.
+
+## Testes
+
+Execute com Node.js 22:
 
 ```sh
 npm test
 ```
 
-## Bloqueios explícitos antes de produção
+Os testes usam SQLite embutido para validar migrations e regras transacionais. O CI do GitHub Actions executa a mesma suíte. Isso não substitui o teste de integração no runtime Cloudflare e não comprova limites de CPU, binding D1 real ou concorrência sob carga.
 
-1. Recuperar e reconciliar os arquivos finais locais e a migration 0006. A branch remota consultável ainda termina na migration 0005.
-2. Converter o schema PostgreSQL completo para D1/SQLite, incluindo constraints, índices, FKs e sete tabelas históricas append-only. Não aplicar SQL PostgreSQL diretamente.
-3. Resolver autenticação sem reduzir silenciosamente o Argon2id atual (Argon2id, time_cost=3, memory_cost=65536 KiB, parallelism=4). Workers não oferece suporte nativo a esse algoritmo. Qualquer alternativa exige análise de segurança, compatibilidade, benchmark e testes de migração de hashes.
-4. Portar todas as rotas, permissões e regras de negócio. O papel operador não pode receber permissões administrativas.
-5. Testar atomicidade e concorrência de movimentações de estoque usando operações D1 condicionais e batch transacional.
-6. Portar a suíte e comprovar contratos HTTP do frontend.
-7. Validar limites Free e deploy sem cartão/upgrade. Não configurar recurso pago nem anexar forma de pagamento.
+## Bloqueios antes de produção
 
-## Importante
+1. **Migration local 0006:** reconciliar o schema e as alterações finais locais antes de fechar o schema D1. A branch remota consultável não contém essa migration nem os 37 arquivos do fechamento local.
+2. **Usuários e orçamentos:** ainda faltam os endpoints e regras completos dessas áreas, além da revisão final de todos os contratos HTTP consumidos pelo frontend.
+3. **Argon2id no Workers Free:** o perfil mantido é Argon2id v=19, m=65536 KiB, t=3, p=4, digest de 32 bytes. A documentação do Cloudflare informa 10 ms de CPU por requisição no plano Free. O hash precisa ser medido no runtime real com esse perfil. Não reduzir parâmetros nem trocar o algoritmo para contornar a limitação.
+4. **D1 real:** ainda não há binding, banco ou migration aplicada em conta Cloudflare. Validar importação, FKs, batches, triggers, backup e restauração.
+5. **Integração e segurança:** testar login com hash real já existente, revogação de sessão, troca obrigatória de senha, permissões de cada papel, concorrência, contratos de todas as telas e os limites Free.
+6. **Publicação:** só depois de resolver os bloqueios acima e comprovar que a hospedagem permanece em R$ 0,00, sem cartão, upgrade ou cobrança.
 
-A API ainda não possui endpoints operacionais. Não implantar como sistema pronto para uso. O endpoint `/api/ready` deve ser usado como verificação de prontidão, não apenas `/api/health`.
+## Estado operacional
 
-## Identidade e catálogo: primeira migração D1
+- Não há deploy de produção.
+- Não há banco D1 de produção configurado.
+- A `main` não foi alterada.
+- Nenhum dado real foi migrado.
+- O endpoint `/api/ready` responde 503 enquanto D1 não estiver configurado.
+- Não usar esta branch como sistema pronto para operação.
 
-Arquivo: `migrations/0001_identity_catalog.sql`.
-
-Inclui uma base SQLite/D1 para papéis, permissões, usuários, sessões, tentativas de login, categorias, marcas, fabricantes, produtos e histórico de produto. Inclui índice parcial de código de barras, FKs, checks e triggers que bloqueiam UPDATE/DELETE no histórico. O seed cria apenas papéis e permissões, nunca usuário ou senha padrão.
-
-Essa migração é deliberadamente parcial. Ainda faltam fornecedores, estoque, movimentações, veículos, compatibilidades, orçamentos e os respectivos históricos. A migration local 0006 também precisa ser reconciliada antes de consolidar o schema.
-
-## Hash de senha
-
-`src/security/password.js` usa Argon2id via WebAssembly (`hash-wasm`) e preserva o perfil do backend Python: Argon2id v=19, m=65536 KiB, t=3, p=4, hash de 32 bytes e salt aleatório de 16 bytes. A representação PHC é mantida para permitir verificação de hashes existentes, sujeita à validação de compatibilidade cruzada com um hash real do banco local.
-
-Os testes Node validam geração/verificação e rejeição de parâmetros diferentes. Isso ainda não comprova o limite de CPU de 10 ms do Workers Free. O benchmark no runtime Cloudflare é um bloqueio obrigatório antes de habilitar login em produção. Não reduzir parâmetros para contornar esse limite.
-
-## Testes de schema
-
-`test/schema.test.js` executa a migração em SQLite embutido do Node 22 e verifica tabelas, permissões do operador, índice parcial, FKs e imutabilidade do histórico de produtos.
-
-## Catálogo de produtos
-
-O módulo `src/db/products.js` implementa operações D1 para:
-
-- criação com normalização e validação do SKU;
-- consulta por ID, SKU e código de barras;
-- listagem com filtros, paginação e ordenação por allowlist;
-- atualização com histórico;
-- desativação condicionada a saldo zero, com desativação e histórico das compatibilidades;
-- histórico do produto.
-
-As referências de categoria, marca e fabricante são verificadas quanto à existência e ao estado ativo. A própria instrução de escrita também verifica o estado ativo para reduzir a janela de concorrência entre validação e gravação.
-
-## Migration 0002
-
-`migrations/0002_vehicle_stock_compatibility.sql` cria veículos, saldos de estoque e compatibilidades, com índices e histórico append-only de compatibilidade. Ela ainda não implementa movimentações de estoque, conferência, idempotência de operação, nem todos os históricos e constraints do PostgreSQL.
-
-## CI
-
-A execução GitHub Actions `48343867062` concluiu com sucesso no commit `8e3e9ce8821dd2a0bac1bd09029b3312768b17da`: 33 testes aprovados, 0 falhas e 0 ignorados.
-
-O módulo de produtos ainda não está conectado às rotas HTTP. Autenticação e autorização precisam ser ligadas ao Worker antes de expor operações. Não publicar nem configurar D1 de produção nesta etapa.
-
-## Limite de CPU e Argon2id no plano gratuito
-
-O perfil de senha preservado é Argon2id com m=65536 KiB, t=3 e p=4, compatível com o backend atual. A documentação atual do Cloudflare informa limite de 10 ms de CPU por requisição no Workers Free, contra 30 s padrão no Workers Paid. Operações de hash com esse perfil precisam ser medidas no runtime real; os testes Node não comprovam desempenho no Workers. Não reduzir parâmetros nem trocar o algoritmo para contornar o limite. Até existir medição aprovada no plano gratuito, autenticação em produção permanece bloqueada.
-
-Referência: https://developers.cloudflare.com/workers/platform/limits/
+Documentação oficial do limite de CPU: https://developers.cloudflare.com/workers/platform/limits/
