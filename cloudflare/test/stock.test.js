@@ -13,6 +13,7 @@ const migrations = [
   "0002_vehicle_stock_compatibility.sql",
   "0003_reference_history.sql",
   "0004_stock_movements.sql"
+  "0007_password_change_required.sql",
 ].map(name => readFileSync(fileURLToPath(new URL(`../migrations/${name}`, import.meta.url)), "utf8"));
 
 function createD1TestAdapter() {
