@@ -43,7 +43,9 @@ function mapError(error){
   return fail(status,"value_error",message);
 }
 export async function vehiclesRoute(request,env,pathname,url){
-  if(!pathname.startsWith("/api/veiculos")&&!pathname.startsWith("/api/compatibilidade"))return null;
+  const isVehiclePath=pathname==="/api/veiculos"||pathname.startsWith("/api/veiculos/");
+  const isCompatibilityPath=pathname==="/api/compatibilidade"||pathname.startsWith("/api/compatibilidade/");
+  if(!isVehiclePath&&!isCompatibilityPath)return null;
   if(!env.DB)return fail(503,"service_unavailable","Serviço indisponível.");
   try{
     if(pathname.startsWith("/api/veiculos")){
