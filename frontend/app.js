@@ -638,7 +638,56 @@ function mostrarLogin() {
   elLoginUsuario.focus();
 }
 
+function mostrarTrocaSenha() {
+  elLogin.hidden = true;
+  elAplicacao.hidden = false;
+  elSessaoUsuario.textContent = `${estado.usuario.login} · troca de senha obrigatória`;
+  elNavegacao.replaceChildren();
+  const atual = entrada({ tipo: "password", name: "senha_atual", autocomplete: "current-password", required: true, maxLength: 128 });
+  const nova = entrada({ tipo: "password", name: "senha_nova", autocomplete: "new-password", required: true, minLength: 8, maxLength: 128 });
+  const confirmar = entrada({ tipo: "password", name: "confirmar_senha", autocomplete: "new-password", required: true, minLength: 8, maxLength: 128 });
+  const formulario = criar("form", { classe: "formulario" });
+  formulario.append(
+    criar("p", { texto: "Antes de continuar, substitua a senha inicial por uma senha própria." }),
+    campo("Senha atual", atual),
+    campo("Nova senha", nova),
+    campo("Confirmar nova senha", confirmar),
+    criar("p", { classe: "ajuda", texto: "Use pelo menos 8 caracteres, com letras, números e caractere especial." }),
+    botao("Atualizar senha", { tipo: "submit", classeExtra: "botao--principal" })
+  );
+  formulario.addEventListener("submit", async (evento) => {
+    evento.preventDefault();
+    if (nova.value !== confirmar.value) {
+      avisar("A confirmação da nova senha não confere.", "erro");
+      confirmar.focus();
+      return;
+    }
+    const enviar = formulario.querySelector('button[type="submit"]');
+    await comBotao(enviar, async () => {
+      try {
+        const resultado = await api("/auth/trocar-senha", {
+          metodo: "POST",
+          corpo: { senha_atual: atual.value, senha_nova: nova.value },
+        });
+        estado.token = resultado.token;
+        estado.usuario = await api("/auth/me");
+        mostrarAplicacao();
+        avisar("Senha atualizada.", "ok");
+      } catch (erro) {
+        avisar(mensagemDeErro(erro), "erro");
+      }
+    });
+  });
+  elConteudo.replaceChildren(
+    painel("Nova senha", formulario)
+  );
+}
+
 function mostrarAplicacao() {
+  if (estado.usuario && estado.usuario.deve_trocar_senha) {
+    mostrarTrocaSenha();
+    return;
+  }
   elLogin.hidden = true;
   elAplicacao.hidden = false;
   elSessaoUsuario.textContent = `${estado.usuario.login} · ${estado.usuario.papel}`;
@@ -686,7 +735,11 @@ elFormLogin.addEventListener("submit", async (evento) => {
       estado.usuario = await api("/auth/me");
       elLoginSenha.value = "";
       mostrarAplicacao();
-      avisar(`Bem-vindo, ${estado.usuario.login}.`, "ok");
+      if (estado.usuario.deve_trocar_senha) {
+        avisar("Antes de continuar, atualize sua senha inicial.", "erro");
+      } else {
+        avisar(`Bem-vindo, ${estado.usuario.login}.`, "ok");
+      }
     } catch (erro) {
       avisar(mensagemDeErro(erro), "erro");
     }
@@ -698,7 +751,7 @@ elBotaoSair.addEventListener("click", () => {
 });
 
 window.addEventListener("hashchange", () => {
-  if (estado.token) {
+  if (estado.token && !estado.usuario?.deve_trocar_senha) {
     renderizarSecao();
   }
 });
