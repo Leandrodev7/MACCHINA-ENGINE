@@ -23,3 +23,9 @@ test("verificação rejeita algoritmo, versão e parâmetros diferentes", async 
   assert.equal(await verifyPassword("Senha-forte-2026!", "$argon2id$v=16$m=65536,t=3,p=4$c2FsdHNhbHQ=$ZGlnZXN0"), false);
   assert.equal(await verifyPassword("Senha-forte-2026!", "$argon2id$v=19$m=19456,t=2,p=1$c2FsdHNhbHQ=$ZGlnZXN0"), false);
 });
+
+test("verifica hash PHC gerado por argon2-cffi do backend Python", async () => {
+  const pythonHash = "$argon2id$v=19$m=65536,t=3,p=4$zU54TUPfGqx8C45bB/I8IQ$HGP+PUozXWFUtbjPcV7ORb7Vd8DPEn9lAZ9hVgKvdOE";
+  assert.equal(await verifyPassword("Senha-compatibilidade-2026!", pythonHash), true);
+  assert.equal(await verifyPassword("Senha-incorreta-2026!", pythonHash), false);
+});
