@@ -90,8 +90,7 @@ async function verifyPassword(password, encodedHash) {
   }
 }
 
-const handler = {
-  async fetch(request) {
+export default async function handler(request) {
     if (request.method !== "POST") return response({ error: "method_not_allowed" }, 405);
     if (!authorized(request)) return response({ error: "unauthorized" }, 401);
     const data = await readJson(request);
@@ -113,7 +112,4 @@ const handler = {
     } catch {
       return response({ error: "password_operation_failed" }, 500);
     }
-  }
-};
-
-export default handler;
+}
