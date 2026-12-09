@@ -33,10 +33,11 @@ function createD1TestAdapter() {
     async batch(statements) {
       sqlite.exec("BEGIN");
       try {
-        const results = statements.map(statement => {
-          const result = statement.run();
-          return { meta: { changes: Number(result.changes) } };
-        });
+        const results = [];
+        for (const statement of statements) {
+          const result = await statement.run();
+          results.push({ meta: { changes: Number(result.meta?.changes ?? result.changes) } });
+        }
         sqlite.exec("COMMIT");
         return results;
       } catch (error) {
