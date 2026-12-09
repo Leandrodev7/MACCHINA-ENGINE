@@ -143,38 +143,30 @@ function itemInsert(db,quoteId,item,guard=true){
 export async function createQuote(db,input,userId){
  const data=validateQuote(input,"create");
  const items=await resolveItems(db,data.itens);
- const stamp=nowIso();
+ const stamp=nowIso(),creationKey=crypto.randomUUID();
  const statements=[
-  db.prepare(`INSERT INTO orcamentos(cliente_nome,observacoes,status,versao,usuario_id,criado_em,atualizado_em)
-   VALUES(?1,?2,'rascunho',1,?3,?4,?4)`).bind(data.cliente_nome,data.observacoes,userId,stamp)
+  db.prepare(`INSERT INTO orcamentos(chave_criacao,cliente_nome,observacoes,status,versao,usuario_id,criado_em,atualizado_em)
+   VALUES(?1,?2,?3,'rascunho',1,?4,?5,?5)`).bind(creationKey,data.cliente_nome,data.observacoes,userId,stamp)
  ];
  for(const item of items){
-  if(statements.length===1){
-   statements.push(db.prepare(`
-    INSERT INTO orcamento_itens(orcamento_id,produto_id,produto_nome,produto_sku,descricao,quantidade,preco_unitario_centavos,subtotal_centavos)
-    SELECT last_insert_rowid(),?1,?2,?3,?4,?5,?6,?7 WHERE changes()=1
-   `).bind(item.produto_id,item.produto_nome,item.produto_sku,item.descricao,item.quantidade,Number(item.preco_centavos),Number(item.subtotal_centavos)));
-  }else{
-   statements.push(db.prepare(`
-    INSERT INTO orcamento_itens(orcamento_id,produto_id,produto_nome,produto_sku,descricao,quantidade,preco_unitario_centavos,subtotal_centavos)
-    SELECT (SELECT orcamento_id FROM orcamento_itens WHERE id=last_insert_rowid()),?1,?2,?3,?4,?5,?6,?7
-    WHERE changes()=1
-   `).bind(item.produto_id,item.produto_nome,item.produto_sku,item.descricao,item.quantidade,Number(item.preco_centavos),Number(item.subtotal_centavos)));
-  }
+  statements.push(db.prepare(`
+   INSERT INTO orcamento_itens(orcamento_id,produto_id,produto_nome,produto_sku,descricao,quantidade,preco_unitario_centavos,subtotal_centavos)
+   SELECT id,?1,?2,?3,?4,?5,?6,?7 FROM orcamentos WHERE chave_criacao=?8 AND changes()=1
+  `).bind(item.produto_id,item.produto_nome,item.produto_sku,item.descricao,item.quantidade,Number(item.preco_centavos),Number(item.subtotal_centavos),creationKey));
  }
  statements.push(db.prepare(`
   INSERT INTO orcamento_historico(orcamento_id,acao,versao,usuario_id,criado_em)
-  SELECT orcamento_id,'criado',1,?1,?2 FROM orcamento_itens WHERE id=last_insert_rowid() AND changes()=1
- `).bind(userId,stamp));
- let result;
- try{result=await db.batch(statements);}
- catch(error){
+  SELECT id,'criado',1,?1,?2 FROM orcamentos WHERE chave_criacao=?3 AND changes()=1
+ `).bind(userId,stamp,creationKey));
+ try{
+  await db.batch(statements);
+ }catch(error){
   if(/produto_inexistente_ou_inativo|FOREIGN KEY constraint failed/i.test(String(error?.message||"")))throw new QuoteError("invalid_product");
   throw error;
  }
- const id=result[0]?.meta?.last_row_id??result[0]?.meta?.lastRowId;
- if(!Number.isSafeInteger(Number(id)))throw new QuoteError("create_failed");
- return getQuote(db,Number(id));
+ const row=await db.prepare("SELECT id FROM orcamentos WHERE chave_criacao=?1").bind(creationKey).first();
+ if(!row)throw new QuoteError("create_failed");
+ return getQuote(db,row.id);
 }
 function transition(current,next,reason){
  if(FINAL.has(current))throw new QuoteError("immutable");

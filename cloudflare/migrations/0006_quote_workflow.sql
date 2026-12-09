@@ -5,6 +5,7 @@ PRAGMA foreign_keys = ON;
 
 CREATE TABLE IF NOT EXISTS orcamentos (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
+  chave_criacao TEXT NOT NULL UNIQUE CHECK (length(chave_criacao) = 36),
   cliente_nome TEXT NOT NULL CHECK (length(trim(cliente_nome)) BETWEEN 2 AND 150),
   observacoes TEXT CHECK (observacoes IS NULL OR length(trim(observacoes)) <= 2000),
   status TEXT NOT NULL DEFAULT 'rascunho' CHECK (status IN ('rascunho','enviado','aprovado','cancelado')),
