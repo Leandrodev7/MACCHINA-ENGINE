@@ -57,9 +57,6 @@ async function handleApi(request, env) {
   const vehiclesResponse = await vehiclesRoute(request, env, url.pathname, url);
   if (vehiclesResponse) return withSecurityHeaders(vehiclesResponse);
 
-  const stockResponse = await stockRoute(request, env, url.pathname, url);
-  if (stockResponse) return withSecurityHeaders(stockResponse);
-
   if (url.pathname === "/api/health") {
     if (request.method !== "GET") {
       return json({ error: "Método não permitido." }, 405, { Allow: "GET" });
