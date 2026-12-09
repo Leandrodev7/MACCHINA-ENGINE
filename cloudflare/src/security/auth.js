@@ -1,6 +1,6 @@
 import { findUserForLogin, createSession, findSessionByTokenHash, revokeSession, reserveLoginAttempt, clearLoginAttempts, changePasswordAndRotateSession } from "../db/identity.js";
 import { hashPasswordRemote, verifyPasswordRemote } from "./password-client.js";
-import { generateSessionToken, hashSessionToken, hashLoginAttemptKey } from "./tokens.js";
+import { generateSessionToken, hashSessionToken, hashLoginAttemptKey, hashIpAttemptKey } from "./tokens.js";
 
 const SESSION_SECONDS = 1800;
 const FAKE_PASSWORD_HASH = "$argon2id$v=19$m=65536,t=3,p=4$o2w11Bap7/Dd7S196lfJBw$4TVUHmtgkMfjRkaHWxfreqOP1GPd4GnUzYJekFlJu3g";
@@ -39,7 +39,7 @@ export async function login(request, env) {
   const normalizedLogin = body.login.trim().toLowerCase();
   const clientAddress = request.headers.get("CF-Connecting-IP") || "unknown";
   const attemptKey = await hashLoginAttemptKey(normalizedLogin, clientAddress);
-  const ipAttemptKey = await hashLoginAttemptKey("ip", clientAddress);
+  const ipAttemptKey = await hashIpAttemptKey(clientAddress);
   const allowedByIp = await reserveLoginAttempt(env.DB, ipAttemptKey);
   const allowedByLogin = allowedByIp && await reserveLoginAttempt(env.DB, attemptKey);
   if (!allowedByIp || !allowedByLogin) {

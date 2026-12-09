@@ -35,3 +35,7 @@ export async function hashLoginAttemptKey(login, clientAddress) {
   }
   return sha256Hex(`${login}|${clientAddress}`);
 }
+
+export async function hashIpAttemptKey(clientAddress) {
+  return sha256Hex(encoder.encode(`ip|${clientAddress}`));
+}
