@@ -182,3 +182,27 @@ test("desativação sem saldo encerra compatibilidade e registra os dois histór
   assert.equal(compatibilityEvents[0].observacao, "produto desativado");
   db.close();
 });
+
+test("reativa produto inativo e registra histórico", async () => {
+  const db = createD1TestAdapter();
+  const userId = seedUser(db);
+  const created = await createProduct(db, product(), userId);
+  const { deactivateProduct, reactivateProduct } = await import("../src/db/products.js");
+  await deactivateProduct(db, created.id, "produto descontinuado", userId);
+  const reactivated = await reactivateProduct(db, created.id, userId);
+  assert.equal(reactivated.ativo, true);
+  assert.equal(reactivated.motivo_desativacao, null);
+  const events = await productHistory(db, created.id);
+  assert.deepEqual(events.map(item => item.acao), ["criado", "desativado", "reativado"]);
+  db.close();
+});
+
+test("não reativa produto que já está ativo", async () => {
+  const db = createD1TestAdapter();
+  const userId = seedUser(db);
+  const created = await createProduct(db, product(), userId);
+  const { reactivateProduct } = await import("../src/db/products.js");
+  await assert.rejects(() => reactivateProduct(db, created.id, userId),
+    error => error instanceof ProductError && error.code === "already_active");
+  db.close();
+});

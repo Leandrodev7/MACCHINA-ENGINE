@@ -73,3 +73,9 @@ As referências de categoria, marca e fabricante são verificadas quanto à exis
 A execução GitHub Actions `48343867062` concluiu com sucesso no commit `8e3e9ce8821dd2a0bac1bd09029b3312768b17da`: 33 testes aprovados, 0 falhas e 0 ignorados.
 
 O módulo de produtos ainda não está conectado às rotas HTTP. Autenticação e autorização precisam ser ligadas ao Worker antes de expor operações. Não publicar nem configurar D1 de produção nesta etapa.
+
+## Limite de CPU e Argon2id no plano gratuito
+
+O perfil de senha preservado é Argon2id com m=65536 KiB, t=3 e p=4, compatível com o backend atual. A documentação atual do Cloudflare informa limite de 10 ms de CPU por requisição no Workers Free, contra 30 s padrão no Workers Paid. Operações de hash com esse perfil precisam ser medidas no runtime real; os testes Node não comprovam desempenho no Workers. Não reduzir parâmetros nem trocar o algoritmo para contornar o limite. Até existir medição aprovada no plano gratuito, autenticação em produção permanece bloqueada.
+
+Referência: https://developers.cloudflare.com/workers/platform/limits/
