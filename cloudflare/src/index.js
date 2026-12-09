@@ -36,6 +36,7 @@ import { authRoute } from "./security/auth.js";
 import { productsRoute } from "./routes/products.js";
 import { referencesRoute } from "./routes/references.js";
 import { stockRoute } from "./routes/stock.js";
+import { vehiclesRoute } from "./routes/vehicles.js";
 import { stockRoute } from "./routes/stock.js";
 
 async function handleApi(request, env) {
@@ -52,6 +53,9 @@ async function handleApi(request, env) {
 
   const stockResponse = await stockRoute(request, env, url.pathname, url);
   if (stockResponse) return withSecurityHeaders(stockResponse);
+
+  const vehiclesResponse = await vehiclesRoute(request, env, url.pathname, url);
+  if (vehiclesResponse) return withSecurityHeaders(vehiclesResponse);
 
   const stockResponse = await stockRoute(request, env, url.pathname, url);
   if (stockResponse) return withSecurityHeaders(stockResponse);
