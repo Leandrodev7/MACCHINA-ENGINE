@@ -6,10 +6,12 @@ import { DatabaseSync } from "node:sqlite";
 
 const migrationPath = fileURLToPath(new URL("../migrations/0001_identity_catalog.sql", import.meta.url));
 const migration = readFileSync(migrationPath, "utf8");
+const passwordMigration = readFileSync(fileURLToPath(new URL("../migrations/0007_password_change_required.sql", import.meta.url)), "utf8");
 
 function database() {
   const db = new DatabaseSync(":memory:");
   db.exec(migration);
+  db.exec(passwordMigration);
   return db;
 }
 
@@ -21,6 +23,7 @@ test("migration cria identidade, catálogo e índices", () => {
   }
   assert.equal(db.prepare("SELECT count(*) AS n FROM papeis").get().n, 2);
   assert.equal(db.prepare("SELECT count(*) AS n FROM permissoes").get().n, 17);
+  assert.equal(db.prepare("PRAGMA table_info(usuarios)").all().some(column => column.name === "deve_trocar_senha"), true);
   db.close();
 });
 
