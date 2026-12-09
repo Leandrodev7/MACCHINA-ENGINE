@@ -44,3 +44,7 @@ credentials*.json
 .idea/
 .DS_Store
 Thumbs.db
+
+# Node.js e estado local do Neon
+node_modules/
+.neon
