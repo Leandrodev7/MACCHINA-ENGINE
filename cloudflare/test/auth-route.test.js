@@ -173,3 +173,23 @@ test("login de usuário inexistente mantém erro genérico e não cria sessão",
  assert.equal(db.raw.prepare("SELECT COUNT(*) AS total FROM sessoes").get().total,0);
  db.close();
 });
+
+test("limita tentativas por IP mesmo alternando nomes de usuário",async()=>{
+ const db=createD1TestAdapter();
+ const noMatchEnv={...argonEnv,ARGON_FETCH:async(_url,init)=>{
+  const payload=JSON.parse(init.body);
+  if(payload.operation==="verify")return Response.json({valid:false});
+  return Response.json({hash:await hashPassword(payload.password)});
+ }};
+ for(let i=0;i<5;i++){
+  const response=await worker.fetch(request("/api/auth/login","POST",{
+   login:`usuario${i}`,senha:"SenhaQualquer123!"
+  },{"CF-Connecting-IP":"198.51.100.42"}),{DB:db,...noMatchEnv});
+  assert.equal(response.status,401);
+ }
+ const blocked=await worker.fetch(request("/api/auth/login","POST",{
+  login:"outro-usuario",senha:"SenhaQualquer123!"
+ },{"CF-Connecting-IP":"198.51.100.42"}),{DB:db,...noMatchEnv});
+ assert.equal(blocked.status,429);
+ db.close();
+});

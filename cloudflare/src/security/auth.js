@@ -39,8 +39,10 @@ export async function login(request, env) {
   const normalizedLogin = body.login.trim().toLowerCase();
   const clientAddress = request.headers.get("CF-Connecting-IP") || "unknown";
   const attemptKey = await hashLoginAttemptKey(normalizedLogin, clientAddress);
-  const allowed = await reserveLoginAttempt(env.DB, attemptKey);
-  if (!allowed) {
+  const ipAttemptKey = await hashLoginAttemptKey("ip", clientAddress);
+  const allowedByIp = await reserveLoginAttempt(env.DB, ipAttemptKey);
+  const allowedByLogin = allowedByIp && await reserveLoginAttempt(env.DB, attemptKey);
+  if (!allowedByIp || !allowedByLogin) {
     return errorResponse(429, "rate_limit_error", "Muitas tentativas. Tente novamente mais tarde.");
   }
 
@@ -58,6 +60,7 @@ export async function login(request, env) {
   }
 
   await clearLoginAttempts(env.DB, attemptKey);
+  await clearLoginAttempts(env.DB, ipAttemptKey);
   const token = generateSessionToken();
   const expiresAt = new Date(Date.now() + SESSION_SECONDS * 1000).toISOString();
   const created = await createSession(env.DB, user.id, await hashSessionToken(token), expiresAt);
