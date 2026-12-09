@@ -6,6 +6,8 @@ import { DatabaseSync } from "node:sqlite";
 import worker from "../src/index.js";
 import { createUser } from "../src/db/users.js";
 import { hashPassword,verifyPassword } from "../src/security/password.js";
+import { createSession } from "../src/db/identity.js";
+import { hashSessionToken } from "../src/security/tokens.js";
 
 const migration=readFileSync(fileURLToPath(new URL("../migrations/0001_identity_catalog.sql",import.meta.url)),"utf8");
 function createD1TestAdapter(){
@@ -87,5 +89,23 @@ test("login falha fechado quando o serviço Argon2id não está configurado",asy
  const response=await worker.fetch(request("/api/auth/login","POST",{login:"admin",senha:"SenhaForte123!"}),{DB:db});
  assert.equal(response.status,503);
  assert.equal(db.raw.prepare("SELECT COUNT(*) AS total FROM sessoes").get().total,0);
+ db.close();
+});
+
+test("criação administrativa de usuário usa Argon2 remoto e não expõe hash",async()=>{
+ const db=createD1TestAdapter();
+ const admin=await createUser(db,{login:"admin",senha:"SenhaForte123!",papel:"administrador"},hashPassword);
+ const token="session-token-for-admin-000000000000000000000000";
+ await createSession(db,admin.id,await hashSessionToken(token),"2099-01-01T00:00:00.000Z");
+ const response=await worker.fetch(request("/api/usuarios/","POST",{
+  login:"operador02",senha:"SenhaNova123!",papel:"operador"
+ },{Authorization:`Bearer ${token}`}),{DB:db,...argonEnv});
+ assert.equal(response.status,201);
+ const body=await response.json();
+ assert.equal(body.login,"operador02");
+ assert.ok(Array.isArray(body.permissoes));
+ assert.equal(Object.hasOwn(body,"senha_hash"),false);
+ const stored=db.raw.prepare("SELECT senha_hash FROM usuarios WHERE id=?").get(body.id).senha_hash;
+ assert.equal(await verifyPassword("SenhaNova123!",stored),true);
  db.close();
 });
