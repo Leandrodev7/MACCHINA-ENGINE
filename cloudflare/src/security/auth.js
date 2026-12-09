@@ -3,7 +3,7 @@ import { verifyPasswordRemote } from "./password-client.js";
 import { generateSessionToken, hashSessionToken, hashLoginAttemptKey } from "./tokens.js";
 
 const SESSION_SECONDS = 1800;
-const FAKE_PASSWORD_HASH = "$argon2id$v=19$m=65536,t=3,p=4$r4ZWs/p2wyBa6EV70zHbEQ$WQLdck7GPbq9d3n1ptf0R3cwIRIjh33bg+btN843TNo";
+const FAKE_PASSWORD_HASH = "$argon2id$v=19$m=65536,t=3,p=4$o2w11Bap7/Dd7S196lfJBw$4TVUHmtgkMfjRkaHWxfreqOP1GPd4GnUzYJekFlJu3g";
 
 function errorResponse(status, type, message, location = ["body"]) {
   return Response.json({
