@@ -8,7 +8,10 @@ import {
   listProducts, updateProduct, productHistory, ProductError
 } from "../src/db/products.js";
 
-const migration = readFileSync(fileURLToPath(new URL("../migrations/0001_identity_catalog.sql", import.meta.url)), "utf8");
+const migration = [
+  "0001_identity_catalog.sql",
+  "0002_vehicle_stock_compatibility.sql"
+].map(name => readFileSync(fileURLToPath(new URL(`../migrations/${name}`, import.meta.url)), "utf8")).join("\\n");
 
 function createD1TestAdapter() {
   const sqlite = new DatabaseSync(":memory:");
@@ -139,5 +142,43 @@ test("referência inexistente é rejeitada", async () => {
   const userId = seedUser(db);
   await assert.rejects(() => createProduct(db, product({ categoria_id: 999 }), userId),
     error => error instanceof ProductError && error.code === "invalid_reference");
+  db.close();
+});
+
+test("desativação é bloqueada quando existe saldo positivo", async () => {
+  const db = createD1TestAdapter();
+  const userId = seedUser(db);
+  const created = await createProduct(db, product(), userId);
+  db.raw.prepare("INSERT INTO estoques(produto_id,saldo) VALUES (?,?)").run(created.id, 3);
+  await assert.rejects(() => import("../src/db/products.js").then(m =>
+    m.deactivateProduct(db, created.id, "produto fora de linha", userId)
+  ), error => error instanceof ProductError && error.code === "stock_not_empty");
+  assert.equal((await getProductById(db, created.id, true)).ativo, true);
+  db.close();
+});
+
+test("desativação sem saldo encerra compatibilidade e registra os dois históricos", async () => {
+  const db = createD1TestAdapter();
+  const userId = seedUser(db);
+  const created = await createProduct(db, product(), userId);
+  const vehicleId = Number(db.raw.prepare(`
+    INSERT INTO veiculos(marca,modelo,ano_inicio,ano_fim) VALUES (?,?,?,?)
+  `).run("Fiat", "Uno", 2010, 2015).lastInsertRowid);
+  const compatibilityId = Number(db.raw.prepare(`
+    INSERT INTO compatibilidades(produto_id,veiculo_id,fonte,confirmado_por_usuario_id)
+    VALUES (?,?,?,?)
+  `).run(created.id, vehicleId, "Catálogo oficial", userId).lastInsertRowid);
+  const { deactivateProduct } = await import("../src/db/products.js");
+  const result = await deactivateProduct(db, created.id, "produto descontinuado", userId);
+  assert.equal(result.ativo, false);
+  const compatibility = db.raw.prepare("SELECT ativo, motivo_desativacao FROM compatibilidades WHERE id=?").get(compatibilityId);
+  assert.equal(compatibility.ativo, 0);
+  assert.equal(compatibility.motivo_desativacao, "produto desativado");
+  const productEvents = await productHistory(db, created.id);
+  assert.deepEqual(productEvents.map(item => item.acao), ["criado", "desativado"]);
+  const compatibilityEvents = db.raw.prepare("SELECT acao, observacao FROM compatibilidade_historico WHERE compatibilidade_id=?").all(compatibilityId);
+  assert.equal(compatibilityEvents.length, 1);
+  assert.equal(compatibilityEvents[0].acao, "desativada");
+  assert.equal(compatibilityEvents[0].observacao, "produto desativado");
   db.close();
 });
