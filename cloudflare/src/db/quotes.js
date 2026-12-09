@@ -50,7 +50,7 @@ function validateQuote(input,mode){
  if(Object.keys(input).some(k=>!allowed.has(k)))throw new QuoteError("invalid_body");
  const cliente_nome=normalizeText(input.cliente_nome,2,150,"invalid_customer");
  const observacoes=optionalText(input.observacoes,2000,"invalid_observations");
- const status=input.status??(mode==="create"?"rascunho":null);
+ const status=Object.hasOwn(input,"status")?input.status:(mode==="create"?"rascunho":null);
  if(status!==null&&!STATUSES.has(status))throw new QuoteError("invalid_status");
  if(mode==="create"&&status!=="rascunho")throw new QuoteError("invalid_status");
  if(!Array.isArray(input.itens)||input.itens.length<1||input.itens.length>200)throw new QuoteError("invalid_items");
@@ -127,9 +127,10 @@ function snapshot(quote){
   itens:quote.itens.map(item=>({
    produto_id:item.produto_id,produto_nome:item.produto_nome,produto_sku:item.produto_sku,
    descricao:item.descricao,quantidade:item.quantidade,
-   preco_unitario:moneyText(item._preco_centavos),subtotal:moneyText(item._subtotal_centavos)
+   preco_unitario:moneyText(BigInt(Math.round(Number(item.preco_unitario)*100))),
+   subtotal:moneyText(BigInt(Math.round(Number(item.subtotal)*100)))
   })),
-  total:moneyText(quote.itens.reduce((sum,item)=>sum+BigInt(item._subtotal_centavos),0n))
+  total:moneyText(quote.itens.reduce((sum,item)=>sum+BigInt(Math.round(Number(item.subtotal)*100)),0n))
  };
 }
 function itemInsert(db,quoteId,item,guard=true){
