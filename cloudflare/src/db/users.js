@@ -18,30 +18,28 @@ function validatePassword(value){
 function shape(row,permissions=[]){
   return row?{id:row.id,login:row.login,ativo:row.ativo===1,papel:row.papel,permissoes:new Set(permissions)}:null;
 }
-async function permissionsFor(db,userId){
-  const result=await db.prepare(`
-    SELECT q.codigo FROM usuarios u
-    JOIN papel_permissao pp ON pp.papel_id=u.papel_id
-    JOIN permissoes q ON q.id=pp.permissao_id
-    WHERE u.id=?1 ORDER BY q.codigo
-  `).bind(userId).all();
-  return (result.results||[]).map(row=>row.codigo);
+async function loadUsers(db,userId=null){
+ const result=await db.prepare(`
+  SELECT u.id,u.login,u.ativo,p.codigo AS papel,q.codigo AS permissao
+  FROM usuarios u
+  JOIN papeis p ON p.id=u.papel_id
+  LEFT JOIN papel_permissao pp ON pp.papel_id=u.papel_id
+  LEFT JOIN permissoes q ON q.id=pp.permissao_id
+  WHERE (?1 IS NULL OR u.id=?1)
+  ORDER BY u.id ASC,q.codigo ASC
+ `).bind(userId).all();
+ const grouped=new Map();
+ for(const row of result.results||[]){
+  if(!grouped.has(row.id))grouped.set(row.id,{id:row.id,login:row.login,ativo:row.ativo===1,papel:row.papel,permissoes:new Set()});
+  if(row.permissao)grouped.get(row.id).permissoes.add(row.permissao);
+ }
+ return [...grouped.values()];
 }
 export async function getUser(db,userId){
-  const row=await db.prepare(`
-    SELECT u.id,u.login,u.ativo,p.codigo AS papel
-    FROM usuarios u JOIN papeis p ON p.id=u.papel_id WHERE u.id=?1
-  `).bind(userId).first();
-  return row?shape(row,await permissionsFor(db,userId)):null;
+ return (await loadUsers(db,userId))[0]||null;
 }
 export async function listUsers(db){
-  const result=await db.prepare(`
-    SELECT u.id,u.login,u.ativo,p.codigo AS papel
-    FROM usuarios u JOIN papeis p ON p.id=u.papel_id ORDER BY u.id ASC
-  `).all();
-  const users=[];
-  for(const row of result.results||[])users.push(shape(row,await permissionsFor(db,row.id)));
-  return users;
+ return loadUsers(db);
 }
 export async function createUser(db,input){
   if(!input||typeof input!=="object"||Array.isArray(input)||
