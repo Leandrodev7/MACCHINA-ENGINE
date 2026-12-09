@@ -155,3 +155,21 @@ test("rejeita filtro de orçamento acima do limite LIKE do D1",async()=>{
  await assert.rejects(()=>listQuotes(db,{cliente_nome:"a".repeat(60)}),e=>e instanceof QuoteError&&e.code==="search_too_long");
  db.close();
 });
+
+test("processa orçamento grande em consultas agrupadas sem N+1",async()=>{
+ const db=createD1TestAdapter(),ids=seed(db),productIds=[ids.productId,ids.secondProductId];
+ for(let i=3;i<=101;i++){
+  const id=Number(db.raw.prepare("INSERT INTO produtos(nome,sku) VALUES (?,?)").run(`Produto ${i}`,`SKU-${String(i).padStart(3,"0")}`).lastInsertRowid);
+  productIds.push(id);
+ }
+ const created=await createQuote(db,{
+  cliente_nome:"Oficina de Alto Volume",
+  itens:productIds.map(produto_id=>item(produto_id,{quantidade:1,preco_unitario:"1.00"}))
+ },ids.userId);
+ assert.equal(created.itens.length,101);
+ assert.equal(created.total,101);
+ const listed=await listQuotes(db,{cliente_nome:"Alto Volume",limit:100});
+ assert.equal(listed.itens.length,1);
+ assert.equal(listed.itens[0].itens.length,101);
+ db.close();
+});
