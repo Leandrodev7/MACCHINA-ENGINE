@@ -80,3 +80,12 @@ test("login inválido retorna erro genérico e não cria sessão",async()=>{
  assert.equal(db.raw.prepare("SELECT COUNT(*) AS total FROM sessoes").get().total,0);
  db.close();
 });
+
+test("login falha fechado quando o serviço Argon2id não está configurado",async()=>{
+ const db=createD1TestAdapter();
+ await createUser(db,{login:"admin",senha:"SenhaForte123!",papel:"administrador"},hashPassword);
+ const response=await worker.fetch(request("/api/auth/login","POST",{login:"admin",senha:"SenhaForte123!"}),{DB:db});
+ assert.equal(response.status,503);
+ assert.equal(db.raw.prepare("SELECT COUNT(*) AS total FROM sessoes").get().total,0);
+ db.close();
+});
