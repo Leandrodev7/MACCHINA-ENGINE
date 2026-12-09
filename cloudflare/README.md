@@ -1,67 +1,87 @@
-# MACCHINA ENGINE | Cloudflare Workers + D1
+# MACCHINA ENGINE | Workers, D1 e Neon Functions
 
-Branch isolada para portar a aplicação para JavaScript e D1. O frontend HTML/CSS/JavaScript original é preservado como asset do Worker. A `main` continua intacta.
+Branch isolada para a migração do MACCHINA ENGINE para JavaScript. O frontend HTML/CSS/JavaScript original é servido pelo Worker. A API e o banco estão sendo portados para Worker + D1; o cálculo Argon2id foi isolado em uma Neon Function para não exceder o limite de CPU do Workers Free. A `main` continua intacta.
 
-## Funcionalidades já portadas
+## Funcionalidades portadas para JavaScript
 
 - Worker HTTP sem framework, health/readiness e cabeçalhos de segurança.
-- Login Bearer, sessão aleatória de 256 bits, persistência apenas do SHA-256, expiração, logout e verificação de sessão.
-- Hash Argon2id via WebAssembly com os parâmetros do backend Python.
+- Login Bearer, token aleatório de 256 bits, armazenamento somente do SHA-256, expiração e logout.
+- Argon2id remoto, com os parâmetros do backend Python preservados.
 - Autorização por permissão no servidor.
-- Produtos: criar, consultar, listar, filtrar, atualizar, desativar, reativar e histórico.
-- Referências: categorias, marcas, fabricantes e fornecedores, com CRUD, desativação, reativação e histórico. Os caminhos públicos preservam o contrato do frontend: `/api/categorias`, `/api/marcas`, `/api/fabricantes` e `/api/fornecedores`.
-- Estoque: inventário inicial, entrada, saída, ajuste, chave idempotente, ledger append-only, saldo transacional, consulta, resumo e conferência.
+- Produtos: criação, consulta, filtros, paginação, atualização, desativação, reativação e histórico.
+- Referências: categorias, marcas, fabricantes e fornecedores, com CRUD, desativação, reativação e histórico. Os caminhos públicos mantêm o contrato do frontend: `/api/categorias`, `/api/marcas`, `/api/fabricantes` e `/api/fornecedores`.
+- Estoque: inventário inicial, entrada, saída, ajuste, idempotência, ledger append-only, saldo transacional, consulta, resumo e conferência.
 - Veículos: CRUD, filtros, desativação, reativação e histórico.
-- Compatibilidades: confirmação explícita, consulta, revogação e histórico. Desativar produto ou veículo encerra os vínculos ativos e grava o histórico na mesma transação.
-- Usuários: criação com senha forte, listagem, consulta, ativação/desativação, alteração de papel, revogação de sessões e proteção transacional do último administrador.
-- Orçamentos: criação, listagem, edição, transições de status, cancelamento, histórico e snapshots de versões. Valores são armazenados em centavos inteiros. Orçamento não movimenta estoque.
+- Compatibilidades: confirmação explícita, consulta, revogação e histórico. Desativar produto ou veículo encerra vínculos ativos e registra histórico.
+- Usuários: criação com senha forte, listagem, consulta, ativação/desativação, alteração de papel, revogação de sessões e proteção do último administrador.
+- Orçamentos: criação, listagem, edição, transições, cancelamento, histórico e snapshots de versões. Valores monetários usam centavos inteiros. Orçamento não movimenta estoque.
+
+## Argon2id fora do Worker
+
+Workers Free têm limite de 10 ms de CPU por requisição. O perfil Argon2id usado pelo sistema consome muito mais processamento e memória. O Worker agora faz uma chamada HTTPS autenticada à Neon Function `argonhash`, que executa Argon2id em Node.js 24 e retorna somente o hash ou o resultado booleano da verificação.
+
+O serviço não acessa nem armazena dados de usuários. A chave compartilhada fica em secrets nos dois provedores; o navegador nunca recebe essa chave. A função rejeita chamadas sem autenticação, valida o corpo e não registra senhas.
+
+Neon Free inclui 1 milhão de invocações, 10 active Capacity-Hours e 400 waiting Capacity-Hours por projeto. O plano é permanente e não exige cartão. O limite do plano Free suspende o recurso excedido até a renovação, em vez de cobrar excedente. O serviço ainda não foi provisionado.
 
 ## Migrations do schema Cloudflare D1
 
 | Arquivo | Conteúdo |
 |---|---|
-| `0001_identity_catalog.sql` | Identidade, papéis, permissões, sessões, tentativas, referências, produtos e histórico de produtos |
+| `0001_identity_catalog.sql` | Identidade, papéis, permissões, sessões, referências, produtos e histórico de produtos |
 | `0002_vehicle_stock_compatibility.sql` | Veículos, saldo e compatibilidades |
 | `0003_reference_history.sql` | Fornecedores e histórico de referências |
 | `0004_stock_movements.sql` | Ledger imutável de estoque e trigger de saldo |
 | `0005_vehicle_history.sql` | Histórico imutável de veículos |
 | `0006_quote_workflow.sql` | Orçamentos, itens, histórico e versões imutáveis |
 
-A migration D1 `0006_quote_workflow.sql` é específica desta branch. Ela **não substitui** a migration PostgreSQL local 0006, cujo conteúdo ainda precisa ser reconciliado.
-
-Históricos de produtos, referências, veículos, compatibilidades, movimentações e orçamentos bloqueiam UPDATE e DELETE por trigger.
+A migration D1 `0006_quote_workflow.sql` é específica desta branch e não substitui a migration PostgreSQL local 0006. Históricos de produtos, referências, veículos, compatibilidades, movimentações e orçamentos bloqueiam UPDATE e DELETE por trigger.
 
 ## Validação automatizada
 
-- Node.js 22, SQLite embutido e adaptadores de teste para D1.
-- Última suíte confirmada: **88 testes aprovados, 0 falhas, 0 ignorados** no CI, execução `48349370327`.
-- O workflow agora também executa `wrangler deploy --dry-run` para validar o bundle sem publicar. Essa nova etapa está em validação.
-- Testes Node/SQLite não substituem a integração com D1 real, o runtime Cloudflare ou teste de carga.
+Último CI confirmado no commit `a22f95c71a416fe6bc1afcb7f037b93028af51bc`:
 
-Para executar a suíte:
+- <badge color="success">89 testes Worker/D1 aprovados</badge>
+- <badge color="success">3 testes Neon Argon2id aprovados</badge>
+- <badge color="success">Bundle Worker validado sem deploy</badge>
+- <badge color="success">Bundle Neon Node.js 24 validado</badge>
+
+O Worker foi empacotado com 177,72 KiB (39,78 KiB gzip). A função Neon gerou bundle Node 24 de 267 KiB. Esses testes não substituem integração com D1/Neon reais nem teste de carga.
+
+Para executar os testes do Worker:
 
 ```sh
+cd cloudflare
+npm install
 npm test
 ```
 
-## Bloqueios para uso real
+Para testar a função Argon2id:
 
-1. **Reconciliação local:** importar a migration PostgreSQL local 0006 e as 37 alterações/arquivos do fechamento final. O GitHub remoto ainda não contém esse conjunto local.
-2. **Troca obrigatória de senha:** conferir e portar o campo/regra `deve_trocar_senha` do fechamento local. O fluxo JavaScript ainda não aplica essa exigência.
-3. **Primeiro administrador:** D1 ainda não tem usuário inicial. Não existe usuário/senha padrão nem bootstrap público; precisamos definir um provisionamento administrativo seguro antes do primeiro login.
-4. **Argon2id no Workers Free:** perfil preservado: v=19, m=65536 KiB, t=3, p=4, hash 32 bytes. O limite documentado do Workers Free é 10 ms de CPU por requisição. O hash precisa ser medido no runtime Cloudflare real. Não reduzir parâmetros nem trocar o algoritmo para contornar a limitação.
-5. **D1 real:** ainda não há binding, banco ou migration aplicada em conta Cloudflare. Validar batches, FKs, triggers, concorrência, backup e restauração.
-6. **Integração final:** testar todas as telas com o Worker/D1 real, revisar os 11 grupos de AppSec, LGPD, cabeçalhos, limites e comportamento do plano Free.
-7. **Custo:** só publicar depois de comprovar custo absoluto de R$ 0,00, sem cartão, upgrade, cobrança ou recurso que possa escalar para plano pago.
+```sh
+cd neon/argon-service
+npm install
+npm test
+npm run build
+```
+
+## Bloqueios antes de produção
+
+1. **Provisionar Neon Function:** criar projeto separado `macchina-argon-service` no Free, implantar `argonhash` e configurar a mesma chave secreta no Neon e no Worker. Nenhum projeto existente será alterado.
+2. **D1 real:** criar o banco, configurar o binding `DB`, aplicar migrations e testar FKs, batches, triggers, concorrência, backup e restauração.
+3. **Reconciliação local:** incorporar o conteúdo da migration PostgreSQL local 0006 e as 37 alterações/arquivos do fechamento final. O GitHub remoto ainda não contém esse conjunto local.
+4. **Troca obrigatória de senha:** conferir e portar a regra/campo `deve_trocar_senha` do fechamento local. O fluxo JavaScript ainda não aplica essa exigência.
+5. **Primeiro administrador:** provisionar o usuário inicial por procedimento administrativo seguro. Não existe conta ou senha padrão nem endpoint público de bootstrap.
+6. **Integração final:** testar todas as telas com Worker, D1 e Neon reais; revisar os 11 grupos de AppSec, LGPD, acessibilidade, limites e comportamento sob carga.
+7. **Custo:** validar que os dois projetos permanecem em Free, sem cartão, upgrade ou cobrança. Quando uma quota Free acabar, a aplicação poderá ficar indisponível até o reset; não haverá fallback pago.
 
 ## Estado operacional
 
 - Nenhum deploy de produção foi feito.
-- Nenhum D1 de produção foi criado ou alterado.
+- Nenhum projeto Neon novo foi criado.
+- Nenhum banco D1 foi criado ou alterado em conta.
 - Nenhum dado real foi migrado.
 - Nenhuma configuração Supabase foi tocada.
 - `main` permanece preservada.
 - `/api/ready` continua respondendo 503 sem binding D1.
 - Esta branch ainda não é uma versão pronta para operação.
-
-Limites oficiais: https://developers.cloudflare.com/workers/platform/limits/
