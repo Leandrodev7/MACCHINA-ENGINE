@@ -173,7 +173,11 @@ export async function listProducts(db, filters = {}) {
   if (!filters.incluir_inativos) conditions.push("ativo = 1");
   if (filters.sku) add("sku = ?", normalizeSku(filters.sku));
   if (filters.codigo_barras) add("codigo_barras = ?", String(filters.codigo_barras).trim());
-  if (filters.nome) add("nome LIKE ? ESCAPE '\\'", `%${escapeLike(String(filters.nome).trim())}%`);
+  if (filters.nome) {
+    const pattern = `%${escapeLike(String(filters.nome).trim())}%`;
+    if (new TextEncoder().encode(pattern).length > 50) throw new ProductError("search_too_long");
+    add("nome LIKE ? ESCAPE '\\\\'", pattern);
+  }
   for (const field of REFERENCE_FIELDS) {
     if (filters[field] !== undefined && filters[field] !== null) {
       if (!Number.isSafeInteger(filters[field]) || filters[field] <= 0) {

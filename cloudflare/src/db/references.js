@@ -56,8 +56,10 @@ export async function listReferences(db, entity, { nome = null, incluir_inativos
   const values = [];
   if (!incluir_inativos) conditions.push("ativo = 1");
   if (typeof nome === "string" && nome.trim()) {
-    conditions.push("nome LIKE ? ESCAPE '\\'");
-    values.push(`%${nome.trim().replace(/[\\%_]/g, c => `\\${c}`)}%`);
+    const pattern = `%${nome.trim().replace(/[\\\\%_]/g, c => `\\\\${c}`)}%`;
+    if (new TextEncoder().encode(pattern).length > 50) throw new ReferenceError("search_too_long");
+    conditions.push("nome LIKE ? ESCAPE '\\\\'");
+    values.push(pattern);
   }
   const where = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
   const safeLimit = Number.isSafeInteger(limit) ? Math.min(100, Math.max(1, limit)) : 20;
