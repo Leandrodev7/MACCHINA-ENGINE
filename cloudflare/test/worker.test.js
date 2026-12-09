@@ -1,0 +1,78 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import worker from "../src/index.js";
+
+const request = (path, method = "GET") =>
+  new Request(`https://macchina.example${path}`, { method });
+
+test("health responde sem depender do banco", async () => {
+  const response = await worker.fetch(request("/api/health"), {});
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), {
+    status: "ok",
+    service: "macchina-engine-api"
+  });
+  assert.equal(response.headers.get("cache-control"), "no-store");
+  assert.ok(response.headers.get("content-security-policy"));
+});
+
+test("health rejeita métodos diferentes de GET", async () => {
+  const response = await worker.fetch(request("/api/health", "POST"), {});
+  assert.equal(response.status, 405);
+  assert.equal(response.headers.get("allow"), "GET");
+});
+
+test("readiness não declara pronto sem D1 configurado", async () => {
+  const response = await worker.fetch(request("/api/ready"), {});
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), {
+    status: "not_ready",
+    reason: "database_not_configured"
+  });
+});
+
+test("readiness consulta D1 antes de declarar pronto", async () => {
+  const db = {
+    prepare(sql) {
+      assert.equal(sql, "SELECT 1 AS ready");
+      return { first: async () => ({ ready: 1 }) };
+    }
+  };
+  const response = await worker.fetch(request("/api/ready"), { DB: db });
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { status: "ready", database: "ok" });
+});
+
+test("falha de D1 mantém readiness indisponível", async () => {
+  const db = {
+    prepare() {
+      return { first: async () => { throw new Error("internal database detail"); } };
+    }
+  };
+  const response = await worker.fetch(request("/api/ready"), { DB: db });
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), {
+    status: "not_ready",
+    reason: "database_unavailable"
+  });
+  assert.doesNotMatch(await response.text(), /internal database detail/);
+});
+
+test("rotas de API desconhecidas retornam 404 JSON", async () => {
+  const response = await worker.fetch(request("/api/admin"), {});
+  assert.equal(response.status, 404);
+  assert.match(response.headers.get("content-type"), /application\/json/);
+});
+
+test("frontend recebe cabeçalhos de segurança", async () => {
+  const assets = {
+    fetch: async () => new Response("<main>MACCHINA</main>", {
+      headers: { "Content-Type": "text/html" }
+    })
+  };
+  const response = await worker.fetch(request("/"), { ASSETS: assets });
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("x-frame-options"), "DENY");
+  assert.equal(response.headers.get("x-content-type-options"), "nosniff");
+  assert.equal(response.headers.get("referrer-policy"), "strict-origin-when-cross-origin");
+});

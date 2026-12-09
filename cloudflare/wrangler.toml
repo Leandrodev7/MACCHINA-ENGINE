@@ -1,0 +1,11 @@
+name = "macchina-engine"
+main = "src/index.js"
+compatibility_date = "2026-12-09"
+
+[assets]
+directory = "../frontend"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+
+# O binding D1 será adicionado somente junto da migration SQL completa,
+# validada contra a versão local final (incluindo a migration 0006).
