@@ -148,7 +148,13 @@ export async function deactivateReference(db, entity, id, reason, userId) {
   const current = await getReference(db, entity, id);
   if (!current) return null;
   if (!current.ativo) throw new ReferenceError("already_inactive");
-  if (config.productColumn) throw new ReferenceError("reference_in_use");
+  if (config.productColumn) {
+    const usage = await db.prepare(`
+      SELECT 1 AS used FROM produtos
+      WHERE ${config.productColumn} = ?1 AND ativo = 1 LIMIT 1
+    `).bind(id).first();
+    if (usage) throw new ReferenceError("reference_in_use");
+  }
   return null;
 }
 export async function reactivateReference(db, entity, id, userId) {
