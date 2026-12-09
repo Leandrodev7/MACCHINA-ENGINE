@@ -77,3 +77,34 @@ test("frontend recebe cabeçalhos de segurança", async () => {
   assert.equal(response.headers.get("x-content-type-options"), "nosniff");
   assert.equal(response.headers.get("referrer-policy"), "strict-origin-when-cross-origin");
 });
+
+test("login é roteado e exige D1", async () => {
+  const response = await worker.fetch(new Request("https://macchina.example/api/auth/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ login: "admin", senha: "senha-segura" })
+  }), {});
+  assert.equal(response.status, 503);
+  assert.equal(response.headers.get("content-security-policy") !== null, true);
+  assert.equal(response.headers.get("cache-control"), "no-store");
+});
+
+test("endpoint de identidade exige autenticação", async () => {
+  const db = { prepare() { throw new Error("não deveria consultar banco sem token"); } };
+  const response = await worker.fetch(request("/api/auth/me"), { DB: db });
+  assert.equal(response.status, 401);
+  assert.match(response.headers.get("content-type"), /application\\/json/);
+  assert.ok(response.headers.get("content-security-policy"));
+});
+
+test("catálogo não permite leitura anônima", async () => {
+  const db = { prepare() { throw new Error("não deveria consultar banco sem token"); } };
+  const response = await worker.fetch(request("/api/produtos"), { DB: db });
+  assert.equal(response.status, 401);
+  assert.ok(response.headers.get("content-security-policy"));
+});
+
+test("rota de produtos sem D1 falha fechada", async () => {
+  const response = await worker.fetch(request("/api/produtos"), {});
+  assert.equal(response.status, 503);
+});
