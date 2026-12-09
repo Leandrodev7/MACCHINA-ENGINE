@@ -61,6 +61,15 @@ function validateQuote(input,mode){
 }
 async function resolveItems(db,items,previousItems=[]){
  const used=new Set(),resolved=[];
+ const ids=[...new Set(items.map(item=>item.produto_id))];
+ const productRows=[];
+ for(let offset=0;offset<ids.length;offset+=100){
+  const chunk=ids.slice(offset,offset+100);
+  const placeholders=chunk.map((_,i)=>`?${i+1}`).join(",");
+  const result=await db.prepare(`SELECT id,nome,sku,descricao,ativo FROM produtos WHERE id IN (${placeholders})`).bind(...chunk).all();
+  productRows.push(...(result.results||[]));
+ }
+ const products=new Map(productRows.map(row=>[row.id,row]));
  for(let index=0;index<items.length;index++){
   const item=items[index];
   let historical=null;
@@ -70,7 +79,7 @@ async function resolveItems(db,items,previousItems=[]){
    const pos=previousItems.findIndex((old,i)=>!used.has(i)&&old.produto_id===item.produto_id);
    if(pos>=0){historical=previousItems[pos];used.add(pos);}
   }
-  const product=await db.prepare("SELECT id,nome,sku,descricao,ativo FROM produtos WHERE id=?1").bind(item.produto_id).first();
+  const product=products.get(item.produto_id);
   if(!product||product.ativo!==1){
    if(!historical)throw new QuoteError("invalid_product",index);
    resolved.push({...item,produto_nome:historical.produto_nome,produto_sku:historical.produto_sku,descricao:item.descricao??historical.descricao});
