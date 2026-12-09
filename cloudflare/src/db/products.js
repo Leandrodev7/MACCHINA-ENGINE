@@ -270,6 +270,16 @@ export async function deactivateProduct(db, productId, reason, userId) {
       UPDATE compatibilidades SET ativo = 0, desativado_por_usuario_id = ?1,
         desativado_em = ?2, motivo_desativacao = 'produto desativado'
       WHERE produto_id = ?3 AND ativo = 1 AND changes() = 1
+    `).bind(userId, stamp, productId),
+    db.prepare(`
+      INSERT INTO compatibilidade_historico
+        (compatibilidade_id, acao, usuario_id, criado_em, observacao)
+      SELECT id, 'desativada', ?1, ?2, 'produto desativado'
+      FROM compatibilidades
+      WHERE produto_id = ?3 AND ativo = 0
+        AND desativado_por_usuario_id = ?1
+        AND desativado_em = ?2
+        AND motivo_desativacao = 'produto desativado'
     `).bind(userId, stamp, productId)
   ]);
 
