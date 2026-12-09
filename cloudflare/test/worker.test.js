@@ -51,11 +51,12 @@ test("falha de D1 mantém readiness indisponível", async () => {
   };
   const response = await worker.fetch(request("/api/ready"), { DB: db });
   assert.equal(response.status, 503);
-  assert.deepEqual(await response.json(), {
+  const body = await response.text();
+  assert.deepEqual(JSON.parse(body), {
     status: "not_ready",
     reason: "database_unavailable"
   });
-  assert.doesNotMatch(await response.text(), /internal database detail/);
+  assert.doesNotMatch(body, /internal database detail/);
 });
 
 test("rotas de API desconhecidas retornam 404 JSON", async () => {
