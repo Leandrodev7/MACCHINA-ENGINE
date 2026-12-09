@@ -108,18 +108,32 @@ export async function listQuotes(db,{status=null,cliente_nome=null,limit=20,offs
  const conditions=[],values=[];
  if(status){values.push(status);conditions.push(`status=?${values.length}`);}
  if(typeof cliente_nome==="string"&&cliente_nome.trim()){
-  values.push(`%${cliente_nome.trim().replace(/[\\%_]/g,c=>`\\${c}`)}%`);
-  conditions.push(`cliente_nome LIKE ?${values.length} ESCAPE '\\'`);
+  const pattern=`%${cliente_nome.trim().replace(/[\\\\%_]/g,c=>`\\\\${c}`)}%`;
+  if(new TextEncoder().encode(pattern).length>50)throw new QuoteError("search_too_long");
+  values.push(pattern);
+  conditions.push(`cliente_nome LIKE ?${values.length} ESCAPE '\\\\'`);
  }
  const where=conditions.length?`WHERE ${conditions.join(" AND ")}`:"";
  const safeLimit=Number.isSafeInteger(limit)?Math.min(100,Math.max(1,limit)):20;
  const safeOffset=Number.isSafeInteger(offset)?Math.max(0,offset):0;
  const [rows,total]=await Promise.all([
-  db.prepare(`SELECT id FROM orcamentos ${where} ORDER BY id DESC LIMIT ?${values.length+1} OFFSET ?${values.length+2}`).bind(...values,safeLimit,safeOffset).all(),
+  db.prepare(`SELECT id,cliente_nome,observacoes,status,versao,usuario_id,criado_em,atualizado_em
+   FROM orcamentos ${where} ORDER BY id DESC LIMIT ?${values.length+1} OFFSET ?${values.length+2}`).bind(...values,safeLimit,safeOffset).all(),
   db.prepare(`SELECT COUNT(*) AS total FROM orcamentos ${where}`).bind(...values).first()
  ]);
- const itens=[];for(const row of rows.results||[])itens.push(await getQuote(db,row.id));
- return{itens,total:total.total,limit:safeLimit,offset:safeOffset};
+ const quoteRows=rows.results||[];
+ if(!quoteRows.length)return{itens:[],total:total.total,limit:safeLimit,offset:safeOffset};
+ const ids=quoteRows.map(row=>row.id);
+ const placeholders=ids.map((_,i)=>`?${i+1}`).join(",");
+ const itemRows=await db.prepare(`SELECT id,orcamento_id,produto_id,produto_nome,produto_sku,descricao,quantidade,
+  preco_unitario_centavos,subtotal_centavos FROM orcamento_itens
+  WHERE orcamento_id IN (${placeholders}) ORDER BY orcamento_id ASC,id ASC`).bind(...ids).all();
+ const grouped=new Map(ids.map(id=>[id,[]]));
+ for(const row of itemRows.results||[])grouped.get(row.orcamento_id)?.push(shapeItem(row));
+ return{
+  itens:quoteRows.map(row=>publicQuote(row,grouped.get(row.id)||[])),
+  total:total.total,limit:safeLimit,offset:safeOffset
+ };
 }
 function snapshot(quote){
  return{
