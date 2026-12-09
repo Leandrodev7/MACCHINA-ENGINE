@@ -48,3 +48,9 @@ Thumbs.db
 # Node.js e estado local do Neon
 node_modules/
 .neon
+
+# Secrets locais do Wrangler
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+.wrangler/

@@ -7,5 +7,5 @@ directory = "../frontend"
 binding = "ASSETS"
 not_found_handling = "single-page-application"
 
-# O binding D1 será adicionado somente junto da migration SQL completa,
-# validada contra a versão local final (incluindo a migration 0006).
+# O binding D1 será adicionado após validar as migrations D1 0001-0007
+# e reconciliar a migration PostgreSQL local 0006 e os arquivos finais locais.
