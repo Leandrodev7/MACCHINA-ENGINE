@@ -37,5 +37,6 @@ export async function hashLoginAttemptKey(login, clientAddress) {
 }
 
 export async function hashIpAttemptKey(clientAddress) {
-  return sha256Hex(encoder.encode(`ip|${clientAddress}`));
+  if (typeof clientAddress !== "string") throw new TypeError("Chave de IP inválida.");
+  return sha256Hex(`ip|${clientAddress}`);
 }
