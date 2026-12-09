@@ -131,6 +131,7 @@ test("saldo negativo e inventário posterior são bloqueados", async () => {
   await assert.rejects(() => registerMovement(db,movement(ids.productId,ids.userId,{
     tipo:"saida",quantidade:1,motivo:"Saída sem saldo",chave_operacao:"op-saida-002"
   })),error=>error instanceof StockError&&error.code==="insufficient_stock");
+  assert.equal(db.raw.prepare("SELECT COUNT(*) AS total FROM estoques WHERE produto_id=?").get(ids.productId).total,0);
   await registerMovement(db,movement(ids.productId,ids.userId));
   await assert.rejects(() => registerMovement(db,movement(ids.productId,ids.userId,{
     quantidade:8,motivo:"Novo inventário",chave_operacao:"op-inventario-02"
