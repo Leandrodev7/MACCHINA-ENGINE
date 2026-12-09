@@ -43,3 +43,14 @@ BEFORE DELETE ON movimentacoes_estoque
 BEGIN
   SELECT RAISE(ABORT, 'append-only: DELETE proibido');
 END;
+
+-- O saldo é uma projeção atualizável do ledger. O trigger mantém ambos
+-- sincronizados na mesma transação que insere a movimentação.
+CREATE TRIGGER IF NOT EXISTS tg_movimentacoes_atualiza_saldo
+AFTER INSERT ON movimentacoes_estoque
+BEGIN
+  UPDATE estoques
+  SET saldo = NEW.saldo_posterior,
+      atualizado_em = NEW.criado_em
+  WHERE produto_id = NEW.produto_id;
+END;
