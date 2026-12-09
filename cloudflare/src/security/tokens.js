@@ -33,7 +33,7 @@ export async function hashLoginAttemptKey(login, clientAddress) {
   if (typeof login !== "string" || typeof clientAddress !== "string") {
     throw new TypeError("Chave de tentativa inválida.");
   }
-  return sha256Hex(`${login}|${clientAddress}`);
+  return sha256Hex(`account|${login}|${clientAddress}`);
 }
 
 export async function hashIpAttemptKey(clientAddress) {
