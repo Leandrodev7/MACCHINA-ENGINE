@@ -12,10 +12,11 @@ function validateVehicle(input){
   if(Object.keys(input).some(k=>!allowed.has(k))) throw new VehicleError("unknown_field");
   const marca=typeof input.marca==="string"?input.marca.trim():"";
   const modelo=typeof input.modelo==="string"?input.modelo.trim():"";
-  const versao=input.versao==null||input.versao===""?null:(typeof input.versao==="string"?input.versao.trim():NaN);
+  let versao=input.versao==null||input.versao===""?null:(typeof input.versao==="string"?input.versao.trim():NaN);
+  if(versao==="") versao=null;
   if(marca.length<2||marca.length>120) throw new VehicleError("invalid_marca");
   if(modelo.length<1||modelo.length>120) throw new VehicleError("invalid_modelo");
-  if(typeof versao==="number"||(versao!==null&&(versao.length<1||versao.length>120))) throw new VehicleError("invalid_versao");
+  if(typeof versao==="number"||(versao!==null&&versao.length>120)) throw new VehicleError("invalid_versao");
   const start=input.ano_inicio,end=input.ano_fim;
   if(!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start<1900||end>2100||end<start||start>2100||end<1900) throw new VehicleError("invalid_years");
   return {marca,modelo,versao,ano_inicio:start,ano_fim:end};
