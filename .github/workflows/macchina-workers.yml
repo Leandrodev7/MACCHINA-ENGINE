@@ -31,3 +31,7 @@ jobs:
       - name: Run Worker tests
         working-directory: cloudflare
         run: npm test
+
+      - name: Validate Worker bundle without deploying
+        working-directory: cloudflare
+        run: npx wrangler deploy --dry-run --outdir /tmp/macchina-engine-worker-dist
