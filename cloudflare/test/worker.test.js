@@ -166,3 +166,12 @@ test("orçamentos exigem autenticação e permissão no servidor", async () => {
   assert.equal(response.status, 401);
   assert.ok(response.headers.get("content-security-policy"));
 });
+
+test("referências usam os caminhos públicos esperados pelo frontend", async () => {
+  const db = { prepare() { throw new Error("consulta não esperada sem token"); } };
+  for (const path of ["/api/categorias/", "/api/marcas/", "/api/fabricantes/", "/api/fornecedores/"]) {
+    const response = await worker.fetch(request(path), { DB: db });
+    assert.equal(response.status, 401, path);
+    assert.ok(response.headers.get("content-security-policy"), path);
+  }
+});
