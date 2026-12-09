@@ -96,6 +96,7 @@ test("login falha fechado quando o serviço Argon2id não está configurado",asy
 test("criação administrativa de usuário usa Argon2 remoto e não expõe hash",async()=>{
  const db=createD1TestAdapter();
  const admin=await createUser(db,{login:"admin",senha:"SenhaForte123!",papel:"administrador"},hashPassword);
+ db.raw.prepare("UPDATE usuarios SET deve_trocar_senha=0 WHERE id=?").run(admin.id);
  const token="session-token-for-admin-000000000000000000000000";
  await createSession(db,admin.id,await hashSessionToken(token),"2099-01-01T00:00:00.000Z");
  const response=await worker.fetch(request("/api/usuarios/","POST",{
@@ -108,5 +109,54 @@ test("criação administrativa de usuário usa Argon2 remoto e não expõe hash"
  assert.equal(Object.hasOwn(body,"senha_hash"),false);
  const stored=db.raw.prepare("SELECT senha_hash FROM usuarios WHERE id=?").get(body.id).senha_hash;
  assert.equal(await verifyPassword("SenhaNova123!",stored),true);
+ db.close();
+});
+
+test("primeiro acesso exige troca, revoga sessões antigas e libera a conta após troca",async()=>{
+ const db=createD1TestAdapter();
+ await createUser(db,{login:"operador",senha:"SenhaInicial123!",papel:"operador"},hashPassword);
+ const login=await worker.fetch(request("/api/auth/login","POST",{login:"operador",senha:"SenhaInicial123!"}),{DB:db,...argonEnv});
+ assert.equal(login.status,200);
+ const first=await login.json();
+ const oldHeaders={Authorization:`Bearer ${first.token}`};
+ const me=await worker.fetch(request("/api/auth/me","GET",null,oldHeaders),{DB:db});
+ assert.equal((await me.json()).deve_trocar_senha,true);
+ const blocked=await worker.fetch(request("/api/produtos/","GET",null,oldHeaders),{DB:db});
+ assert.equal(blocked.status,403);
+ assert.equal((await blocked.json()).detail[0].type,"password_change_required");
+ const changed=await worker.fetch(request("/api/auth/trocar-senha","POST",{
+  senha_atual:"SenhaInicial123!",senha_nova:"SenhaDefinitiva456!"
+ },oldHeaders),{DB:db,...argonEnv});
+ assert.equal(changed.status,200);
+ const rotated=await changed.json();
+ assert.ok(rotated.token);
+ const oldSession=await worker.fetch(request("/api/auth/me","GET",null,oldHeaders),{DB:db});
+ assert.equal(oldSession.status,401);
+ const newHeaders={Authorization:`Bearer ${rotated.token}`};
+ const newMe=await worker.fetch(request("/api/auth/me","GET",null,newHeaders),{DB:db});
+ assert.equal(newMe.status,200);
+ assert.equal((await newMe.json()).deve_trocar_senha,false);
+ const products=await worker.fetch(request("/api/produtos/","GET",null,newHeaders),{DB:db});
+ assert.equal(products.status,200);
+ const stored=db.raw.prepare("SELECT senha_hash,deve_trocar_senha FROM usuarios WHERE login='operador'").get();
+ assert.equal(stored.deve_trocar_senha,0);
+ assert.equal(await verifyPassword("SenhaDefinitiva456!",stored.senha_hash),true);
+ db.close();
+});
+
+test("troca de senha rejeita senha atual incorreta e senha repetida",async()=>{
+ const db=createD1TestAdapter();
+ await createUser(db,{login:"operador",senha:"SenhaInicial123!",papel:"operador"},hashPassword);
+ const login=await worker.fetch(request("/api/auth/login","POST",{login:"operador",senha:"SenhaInicial123!"}),{DB:db,...argonEnv});
+ const token=(await login.json()).token,headers={Authorization:`Bearer ${token}`};
+ const wrong=await worker.fetch(request("/api/auth/trocar-senha","POST",{
+  senha_atual:"Errada123!",senha_nova:"SenhaDefinitiva456!"
+ },headers),{DB:db,...argonEnv});
+ assert.equal(wrong.status,422);
+ const same=await worker.fetch(request("/api/auth/trocar-senha","POST",{
+  senha_atual:"SenhaInicial123!",senha_nova:"SenhaInicial123!"
+ },headers),{DB:db,...argonEnv});
+ assert.equal(same.status,422);
+ assert.equal(db.raw.prepare("SELECT deve_trocar_senha FROM usuarios WHERE login='operador'").get().deve_trocar_senha,1);
  db.close();
 });
