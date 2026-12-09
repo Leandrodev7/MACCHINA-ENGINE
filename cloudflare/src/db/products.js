@@ -293,6 +293,27 @@ export async function deactivateProduct(db, productId, reason, userId) {
   return null;
 }
 
+export async function reactivateProduct(db, productId, userId) {
+  const stamp = nowIso();
+  const result = await db.batch([
+    db.prepare(`
+      UPDATE produtos SET ativo = 1, desativado_por_usuario_id = NULL,
+        desativado_em = NULL, motivo_desativacao = NULL, atualizado_em = ?1
+      WHERE id = ?2 AND ativo = 0
+    `).bind(stamp, productId),
+    db.prepare(`
+      INSERT INTO produto_historico (produto_id, acao, usuario_id, criado_em)
+      SELECT ?1, 'reativado', ?2, ?3 WHERE changes() = 1
+    `).bind(productId, userId, stamp)
+  ]);
+  if (Number(result[0]?.meta?.changes || 0) === 1) {
+    return getProductById(db, productId, true);
+  }
+  const current = await getProductById(db, productId, true);
+  if (!current) return null;
+  throw new ProductError("already_active");
+}
+
 export async function productHistory(db, productId) {
   const result = await db.prepare(`
     SELECT id, produto_id, acao, usuario_id, criado_em, observacao
