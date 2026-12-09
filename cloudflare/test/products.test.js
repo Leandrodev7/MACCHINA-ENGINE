@@ -11,7 +11,7 @@ import {
 const migration = [
   "0001_identity_catalog.sql",
   "0002_vehicle_stock_compatibility.sql"
-].map(name => readFileSync(fileURLToPath(new URL(`../migrations/${name}`, import.meta.url)), "utf8")).join("\\n");
+].map(name => readFileSync(fileURLToPath(new URL(`../migrations/${name}`, import.meta.url)), "utf8")).join("\n");
 
 function createD1TestAdapter() {
   const sqlite = new DatabaseSync(":memory:");
