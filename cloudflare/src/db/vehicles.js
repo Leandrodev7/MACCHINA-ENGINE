@@ -21,11 +21,6 @@ function validateVehicle(input){
   if(!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start<1900||end>2100||end<start||start>2100||end<1900) throw new VehicleError("invalid_years");
   return {marca,modelo,versao,ano_inicio:start,ano_fim:end};
 }
-function like(value){
- const pattern=`%${value.trim().replace(/[\\\\%_]/g,c=>`\\\\${c}`)}%`;
- if(new TextEncoder().encode(pattern).length>50)throw new VehicleError("search_too_long");
- return pattern;
-}
 function mapUnique(error){
   if(/UNIQUE constraint failed|unique constraint/i.test(String(error?.message||""))) throw new VehicleError("duplicate_vehicle");
   throw error;

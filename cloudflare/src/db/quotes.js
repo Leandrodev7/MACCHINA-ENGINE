@@ -117,10 +117,8 @@ export async function listQuotes(db,{status=null,cliente_nome=null,limit=20,offs
  const conditions=[],values=[];
  if(status){values.push(status);conditions.push(`status=?${values.length}`);}
  if(typeof cliente_nome==="string"&&cliente_nome.trim()){
-  const pattern=`%${cliente_nome.trim().replace(/[\\\\%_]/g,c=>`\\\\${c}`)}%`;
-  if(new TextEncoder().encode(pattern).length>50)throw new QuoteError("search_too_long");
-  values.push(pattern);
-  conditions.push(`cliente_nome LIKE ?${values.length} ESCAPE '\\\\'`);
+  values.push(cliente_nome.trim());
+  conditions.push(`instr(lower(cliente_nome),lower(?${values.length}))>0`);
  }
  const where=conditions.length?`WHERE ${conditions.join(" AND ")}`:"";
  const safeLimit=Number.isSafeInteger(limit)?Math.min(100,Math.max(1,limit)):20;
