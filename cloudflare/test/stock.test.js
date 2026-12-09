@@ -21,19 +21,26 @@ function createD1TestAdapter() {
   sqlite.exec(migrations.join("\n"));
   return {
     prepare(sql) {
-      return {
+      const statement = sqlite.prepare(sql);
+      const adapter = {
+        async first(...values) { return statement.get(...values) ?? null; },
+        async all(...values) { return { results: statement.all(...values) }; },
+        async run(...values) {
+          const result = statement.run(...values);
+          return { meta: { changes: Number(result.changes) } };
+        },
         bind(...values) {
-          const statement = sqlite.prepare(sql);
           return {
-            async first() { return statement.get(...values) ?? null; },
-            async all() { return { results: statement.all(...values) }; },
-            async run() {
+            first: async () => statement.get(...values) ?? null,
+            all: async () => ({ results: statement.all(...values) }),
+            run: async () => {
               const result = statement.run(...values);
               return { meta: { changes: Number(result.changes) } };
             }
           };
         }
       };
+      return adapter;
     },
     async batch(statements) {
       sqlite.exec("BEGIN");
