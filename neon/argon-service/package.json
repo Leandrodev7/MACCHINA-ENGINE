@@ -2,7 +2,14 @@
   "name": "macchina-argon-service",
   "private": true,
   "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "build": "esbuild index.js --bundle --platform=node --target=node24 --format=esm --banner:js=\"import{createRequire as ___cr}from'module';const require=___cr(import.meta.url);\" --outfile=/tmp/macchina-argon-function/index.mjs"
+  },
   "dependencies": {
     "hash-wasm": "^4.13.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
   }
 }

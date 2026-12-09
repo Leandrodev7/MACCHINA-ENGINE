@@ -35,3 +35,10 @@ jobs:
       - name: Validate Worker bundle without deploying
         working-directory: cloudflare
         run: npx wrangler deploy --dry-run --outdir /tmp/macchina-engine-worker-dist
+
+      - name: Install and test Neon Argon2id function
+        working-directory: neon/argon-service
+        run: |
+          npm install --ignore-scripts
+          npm test
+          npm run build
