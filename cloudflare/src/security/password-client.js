@@ -24,7 +24,8 @@ async function invoke(env, payload) {
         "Content-Type": "application/json"
       },
       body: JSON.stringify(payload),
-      redirect: "error"
+      redirect: "error",
+      signal: AbortSignal.timeout(15000)
     });
   } catch {
     throw new PasswordServiceError();

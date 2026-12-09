@@ -43,7 +43,7 @@ As migrations D1 `0006_quote_workflow.sql` e `0007_password_change_required.sql`
 
 Último CI confirmado no commit `a22f95c71a416fe6bc1afcb7f037b93028af51bc`:
 
-- 99 testes Worker/D1 aprovados.
+- 100 testes Worker/D1 aprovados.
 - 3 testes Neon Argon2id aprovados.
 - Sintaxe do frontend JavaScript validada no CI.
 - Bundle Worker validado sem deploy.
