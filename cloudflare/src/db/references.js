@@ -56,8 +56,10 @@ export async function listReferences(db, entity, { nome = null, incluir_inativos
   const values = [];
   if (!incluir_inativos) conditions.push("ativo = 1");
   if (typeof nome === "string" && nome.trim()) {
+    const term = nome.trim();
+    if (new TextEncoder().encode(term).length > 50) throw new ReferenceError("search_too_long");
     conditions.push("instr(lower(nome), lower(?)) > 0");
-    values.push(nome.trim());
+    values.push(term);
   }
   const where = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
   const safeLimit = Number.isSafeInteger(limit) ? Math.min(100, Math.max(1, limit)) : 20;

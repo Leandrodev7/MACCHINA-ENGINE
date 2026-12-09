@@ -19,6 +19,7 @@ async function body(request){
 function mapError(error){
  const map={
   invalid_body:[422,"Corpo do orçamento inválido."],invalid_customer:[422,"Nome do cliente deve ter entre 2 e 150 caracteres."],
+  search_too_long:[422,"Pesquisa longa demais; reduza o termo."],
   invalid_observations:[422,"Observações inválidas."],invalid_status:[422,"Status inválido. Na criação, use rascunho."],
   invalid_items:[422,"O orçamento deve conter de 1 a 200 itens."],invalid_item:[422,"Item inválido."],
   invalid_product:[422,"Produto inexistente ou inativo."],invalid_quantity:[422,"Quantidade deve estar entre 1 e 1.000.000."],

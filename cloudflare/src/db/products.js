@@ -169,7 +169,11 @@ export async function listProducts(db, filters = {}) {
   if (!filters.incluir_inativos) conditions.push("ativo = 1");
   if (filters.sku) add("sku = ?", normalizeSku(filters.sku));
   if (filters.codigo_barras) add("codigo_barras = ?", String(filters.codigo_barras).trim());
-  if (filters.nome) add("instr(lower(nome), lower(?)) > 0", String(filters.nome).trim());
+  if (filters.nome) {
+    const term = String(filters.nome).trim();
+    if (new TextEncoder().encode(term).length > 50) throw new ProductError("search_too_long");
+    add("instr(lower(nome), lower(?)) > 0", term);
+  }
   for (const field of REFERENCE_FIELDS) {
     if (filters[field] !== undefined && filters[field] !== null) {
       if (!Number.isSafeInteger(filters[field]) || filters[field] <= 0) {

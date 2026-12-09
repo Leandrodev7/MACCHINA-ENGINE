@@ -50,8 +50,16 @@ export async function getVehicle(db,id){
 export async function listVehicles(db,{marca=null,modelo=null,incluir_inativos=false,limit=20,offset=0}={}){
   const conditions=[],values=[];
   if(!incluir_inativos) conditions.push("ativo=1");
-  if(typeof marca==="string"&&marca.trim()){values.push(like(marca));conditions.push(`marca LIKE ?${values.length} ESCAPE '\\'`);}
-  if(typeof modelo==="string"&&modelo.trim()){values.push(like(modelo));conditions.push(`modelo LIKE ?${values.length} ESCAPE '\\'`);}
+  if(typeof marca==="string"&&marca.trim()){
+    const term=marca.trim();
+    if(new TextEncoder().encode(term).length>50)throw new VehicleError("search_too_long");
+    values.push(term);conditions.push(`instr(lower(marca),lower(?${values.length}))>0`);
+  }
+  if(typeof modelo==="string"&&modelo.trim()){
+    const term=modelo.trim();
+    if(new TextEncoder().encode(term).length>50)throw new VehicleError("search_too_long");
+    values.push(term);conditions.push(`instr(lower(modelo),lower(?${values.length}))>0`);
+  }
   const where=conditions.length?`WHERE ${conditions.join(" AND ")}`:"";
   const safeLimit=Number.isSafeInteger(limit)?Math.min(100,Math.max(1,limit)):20;
   const safeOffset=Number.isSafeInteger(offset)?Math.max(0,offset):0;

@@ -117,7 +117,9 @@ export async function listQuotes(db,{status=null,cliente_nome=null,limit=20,offs
  const conditions=[],values=[];
  if(status){values.push(status);conditions.push(`status=?${values.length}`);}
  if(typeof cliente_nome==="string"&&cliente_nome.trim()){
-  values.push(cliente_nome.trim());
+  const term=cliente_nome.trim();
+  if(new TextEncoder().encode(term).length>50)throw new QuoteError("search_too_long");
+  values.push(term);
   conditions.push(`instr(lower(cliente_nome),lower(?${values.length}))>0`);
  }
  const where=conditions.length?`WHERE ${conditions.join(" AND ")}`:"";
