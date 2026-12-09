@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { generateSessionToken, hashSessionToken, sha256Hex, hashLoginAttemptKey } from "../src/security/tokens.js";
+import { generateSessionToken, hashSessionToken, sha256Hex, hashLoginAttemptKey, hashIpAttemptKey } from "../src/security/tokens.js";
 
 test("token de sessão tem 256 bits aleatórios em formato base64url", () => {
   const token = generateSessionToken();
@@ -28,4 +28,11 @@ test("chave de limitação não persiste login e IP em texto puro", async () => 
   const key = await hashLoginAttemptKey("admin", "203.0.113.10");
   assert.match(key, /^[a-f0-9]{64}$/);
   assert.notEqual(key, "admin|203.0.113.10");
+});
+
+test("chave de limite por IP é separada da chave por conta",async()=>{
+ const ipKey=await hashIpAttemptKey("203.0.113.10");
+ const accountKey=await hashLoginAttemptKey("ip","203.0.113.10");
+ assert.match(ipKey,/^[a-f0-9]{64}$/);
+ assert.notEqual(ipKey,accountKey);
 });
