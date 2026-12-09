@@ -1,0 +1,8 @@
+{
+  "name": "macchina-argon-service",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "hash-wasm": "^4.13.0"
+  }
+}
