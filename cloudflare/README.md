@@ -1,57 +1,67 @@
-# MACCHINA ENGINE | migração Cloudflare Workers + D1
+# MACCHINA ENGINE | Cloudflare Workers + D1
 
-Esta branch contém a implementação JavaScript em andamento. A aplicação original permanece preservada na `main`. O frontend HTML/CSS/JavaScript é servido como asset estático pelo Worker; a API e a persistência estão sendo portadas para JavaScript e SQLite/D1.
+Branch isolada para portar a aplicação para JavaScript e D1. O frontend HTML/CSS/JavaScript original é preservado como asset do Worker. A `main` continua intacta.
 
-## O que já está implementado
+## Funcionalidades já portadas
 
-- Worker sem framework, com health/readiness e cabeçalhos de segurança.
-- Sessões Bearer com token aleatório de 256 bits, persistência somente do SHA-256, expiração e revogação.
-- Autenticação Argon2id via WebAssembly, preservando o perfil de hash do backend Python.
-- Autorização no servidor por permissão de papel.
-- Produtos: criação, consulta, filtros, paginação, atualização, desativação, reativação e histórico.
-- Referências: categorias, marcas, fabricantes e fornecedores, com CRUD, desativação, reativação e histórico.
-- Estoque: ledger append-only, inventário inicial, entrada, saída, ajuste, idempotência por chave, saldo transacional, consulta, resumo e conferência.
+- Worker HTTP sem framework, health/readiness e cabeçalhos de segurança.
+- Login Bearer, sessão aleatória de 256 bits, persistência apenas do SHA-256, expiração, logout e verificação de sessão.
+- Hash Argon2id via WebAssembly com os parâmetros do backend Python.
+- Autorização por permissão no servidor.
+- Produtos: criar, consultar, listar, filtrar, atualizar, desativar, reativar e histórico.
+- Referências: categorias, marcas, fabricantes e fornecedores, com CRUD, desativação, reativação e histórico. Os caminhos públicos preservam o contrato do frontend: `/api/categorias`, `/api/marcas`, `/api/fabricantes` e `/api/fornecedores`.
+- Estoque: inventário inicial, entrada, saída, ajuste, chave idempotente, ledger append-only, saldo transacional, consulta, resumo e conferência.
 - Veículos: CRUD, filtros, desativação, reativação e histórico.
-- Compatibilidades: confirmação explícita, consulta, revogação e histórico. Desativar produto ou veículo encerra vínculos ativos e registra histórico na mesma transação.
+- Compatibilidades: confirmação explícita, consulta, revogação e histórico. Desativar produto ou veículo encerra os vínculos ativos e grava o histórico na mesma transação.
+- Usuários: criação com senha forte, listagem, consulta, ativação/desativação, alteração de papel, revogação de sessões e proteção transacional do último administrador.
+- Orçamentos: criação, listagem, edição, transições de status, cancelamento, histórico e snapshots de versões. Valores são armazenados em centavos inteiros. Orçamento não movimenta estoque.
 
-## Migrations D1 presentes
+## Migrations do schema Cloudflare D1
 
 | Arquivo | Conteúdo |
 |---|---|
-| `0001_identity_catalog.sql` | Identidade, papéis, permissões, sessões, categorias, marcas, fabricantes, produtos e histórico de produtos |
-| `0002_vehicle_stock_compatibility.sql` | Veículos, saldos, compatibilidades e histórico de compatibilidades |
+| `0001_identity_catalog.sql` | Identidade, papéis, permissões, sessões, tentativas, referências, produtos e histórico de produtos |
+| `0002_vehicle_stock_compatibility.sql` | Veículos, saldo e compatibilidades |
 | `0003_reference_history.sql` | Fornecedores e histórico de referências |
-| `0004_stock_movements.sql` | Movimentações imutáveis, constraints, índices e trigger de atualização do saldo |
-| `0005_vehicle_history.sql` | Histórico append-only de veículos |
+| `0004_stock_movements.sql` | Ledger imutável de estoque e trigger de saldo |
+| `0005_vehicle_history.sql` | Histórico imutável de veículos |
+| `0006_quote_workflow.sql` | Orçamentos, itens, histórico e versões imutáveis |
 
-As migrations usam SQLite/D1, FKs, checks, índices e triggers. Os históricos de produto, referência, compatibilidade, veículo e movimentação bloqueiam UPDATE e DELETE.
+A migration D1 `0006_quote_workflow.sql` é específica desta branch. Ela **não substitui** a migration PostgreSQL local 0006, cujo conteúdo ainda precisa ser reconciliado.
 
-## Testes
+Históricos de produtos, referências, veículos, compatibilidades, movimentações e orçamentos bloqueiam UPDATE e DELETE por trigger.
 
-Execute com Node.js 22:
+## Validação automatizada
+
+- Node.js 22, SQLite embutido e adaptadores de teste para D1.
+- Última suíte confirmada: **88 testes aprovados, 0 falhas, 0 ignorados** no CI, execução `48349370327`.
+- O workflow agora também executa `wrangler deploy --dry-run` para validar o bundle sem publicar. Essa nova etapa está em validação.
+- Testes Node/SQLite não substituem a integração com D1 real, o runtime Cloudflare ou teste de carga.
+
+Para executar a suíte:
 
 ```sh
 npm test
 ```
 
-Os testes usam SQLite embutido para validar migrations e regras transacionais. O CI do GitHub Actions executa a mesma suíte. Isso não substitui o teste de integração no runtime Cloudflare e não comprova limites de CPU, binding D1 real ou concorrência sob carga.
+## Bloqueios para uso real
 
-## Bloqueios antes de produção
-
-1. **Migration local 0006:** reconciliar o schema e as alterações finais locais antes de fechar o schema D1. A branch remota consultável não contém essa migration nem os 37 arquivos do fechamento local.
-2. **Usuários e orçamentos:** ainda faltam os endpoints e regras completos dessas áreas, além da revisão final de todos os contratos HTTP consumidos pelo frontend.
-3. **Argon2id no Workers Free:** o perfil mantido é Argon2id v=19, m=65536 KiB, t=3, p=4, digest de 32 bytes. A documentação do Cloudflare informa 10 ms de CPU por requisição no plano Free. O hash precisa ser medido no runtime real com esse perfil. Não reduzir parâmetros nem trocar o algoritmo para contornar a limitação.
-4. **D1 real:** ainda não há binding, banco ou migration aplicada em conta Cloudflare. Validar importação, FKs, batches, triggers, backup e restauração.
-5. **Integração e segurança:** testar login com hash real já existente, revogação de sessão, troca obrigatória de senha, permissões de cada papel, concorrência, contratos de todas as telas e os limites Free.
-6. **Publicação:** só depois de resolver os bloqueios acima e comprovar que a hospedagem permanece em R$ 0,00, sem cartão, upgrade ou cobrança.
+1. **Reconciliação local:** importar a migration PostgreSQL local 0006 e as 37 alterações/arquivos do fechamento final. O GitHub remoto ainda não contém esse conjunto local.
+2. **Troca obrigatória de senha:** conferir e portar o campo/regra `deve_trocar_senha` do fechamento local. O fluxo JavaScript ainda não aplica essa exigência.
+3. **Primeiro administrador:** D1 ainda não tem usuário inicial. Não existe usuário/senha padrão nem bootstrap público; precisamos definir um provisionamento administrativo seguro antes do primeiro login.
+4. **Argon2id no Workers Free:** perfil preservado: v=19, m=65536 KiB, t=3, p=4, hash 32 bytes. O limite documentado do Workers Free é 10 ms de CPU por requisição. O hash precisa ser medido no runtime Cloudflare real. Não reduzir parâmetros nem trocar o algoritmo para contornar a limitação.
+5. **D1 real:** ainda não há binding, banco ou migration aplicada em conta Cloudflare. Validar batches, FKs, triggers, concorrência, backup e restauração.
+6. **Integração final:** testar todas as telas com o Worker/D1 real, revisar os 11 grupos de AppSec, LGPD, cabeçalhos, limites e comportamento do plano Free.
+7. **Custo:** só publicar depois de comprovar custo absoluto de R$ 0,00, sem cartão, upgrade, cobrança ou recurso que possa escalar para plano pago.
 
 ## Estado operacional
 
-- Não há deploy de produção.
-- Não há banco D1 de produção configurado.
-- A `main` não foi alterada.
+- Nenhum deploy de produção foi feito.
+- Nenhum D1 de produção foi criado ou alterado.
 - Nenhum dado real foi migrado.
-- O endpoint `/api/ready` responde 503 enquanto D1 não estiver configurado.
-- Não usar esta branch como sistema pronto para operação.
+- Nenhuma configuração Supabase foi tocada.
+- `main` permanece preservada.
+- `/api/ready` continua respondendo 503 sem binding D1.
+- Esta branch ainda não é uma versão pronta para operação.
 
-Documentação oficial do limite de CPU: https://developers.cloudflare.com/workers/platform/limits/
+Limites oficiais: https://developers.cloudflare.com/workers/platform/limits/
