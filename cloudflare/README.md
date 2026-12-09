@@ -41,12 +41,12 @@ A migration D1 `0006_quote_workflow.sql` é específica desta branch e não subs
 
 Último CI confirmado no commit `a22f95c71a416fe6bc1afcb7f037b93028af51bc`:
 
-- <badge color="success">89 testes Worker/D1 aprovados</badge>
-- <badge color="success">3 testes Neon Argon2id aprovados</badge>
-- <badge color="success">Bundle Worker validado sem deploy</badge>
-- <badge color="success">Bundle Neon Node.js 24 validado</badge>
+- 89 testes Worker/D1 aprovados.
+- 3 testes Neon Argon2id aprovados.
+- Bundle Worker validado sem deploy.
+- Bundle Neon Node.js 24 validado.
 
-O Worker foi empacotado com 177,72 KiB (39,78 KiB gzip). A função Neon gerou bundle Node 24 de 267 KiB. Esses testes não substituem integração com D1/Neon reais nem teste de carga.
+O Worker foi empacotado com 135,64 KiB (24,99 KiB gzip). A função Neon gerou bundle Node 24 de 267 KiB. Esses testes não substituem integração com D1/Neon reais nem teste de carga.
 
 Para executar os testes do Worker:
 
