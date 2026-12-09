@@ -14,11 +14,11 @@ function validatePassword(value){
   return value;
 }
 function shape(row,permissions=[]){
-  return row?{id:row.id,login:row.login,ativo:row.ativo===1,papel:row.papel,permissoes:new Set(permissions)}:null;
+  return row?{id:row.id,login:row.login,ativo:row.ativo===1,deve_trocar_senha:row.deve_trocar_senha===1,papel:row.papel,permissoes:new Set(permissions)}:null;
 }
 async function loadUsers(db,userId=null){
  const result=await db.prepare(`
-  SELECT u.id,u.login,u.ativo,p.codigo AS papel,q.codigo AS permissao
+  SELECT u.id,u.login,u.ativo,u.deve_trocar_senha,p.codigo AS papel,q.codigo AS permissao
   FROM usuarios u
   JOIN papeis p ON p.id=u.papel_id
   LEFT JOIN papel_permissao pp ON pp.papel_id=u.papel_id
@@ -28,7 +28,7 @@ async function loadUsers(db,userId=null){
  `).bind(userId).all();
  const grouped=new Map();
  for(const row of result.results||[]){
-  if(!grouped.has(row.id))grouped.set(row.id,{id:row.id,login:row.login,ativo:row.ativo===1,papel:row.papel,permissoes:new Set()});
+  if(!grouped.has(row.id))grouped.set(row.id,{id:row.id,login:row.login,ativo:row.ativo===1,deve_trocar_senha:row.deve_trocar_senha===1,papel:row.papel,permissoes:new Set()});
   if(row.permissao)grouped.get(row.id).permissoes.add(row.permissao);
  }
  return [...grouped.values()];
@@ -51,8 +51,8 @@ export async function createUser(db,input,hashFn){
   const stamp=new Date().toISOString();
   try{
     const row=await db.prepare(`
-      INSERT INTO usuarios(login,senha_hash,ativo,papel_id,criado_em,atualizado_em)
-      SELECT ?1,?2,1,id,?3,?3 FROM papeis WHERE codigo=?4
+      INSERT INTO usuarios(login,senha_hash,ativo,papel_id,criado_em,atualizado_em,deve_trocar_senha)
+      SELECT ?1,?2,1,id,?3,?3,1 FROM papeis WHERE codigo=?4
       RETURNING id
     `).bind(login,hash,stamp,input.papel).first();
     if(!row)throw new UserError("invalid_role");

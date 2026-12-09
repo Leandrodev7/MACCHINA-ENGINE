@@ -30,7 +30,7 @@ export async function clearLoginAttempts(db, keyHash) {
 
 export async function findUserForLogin(db, login) {
   const user = await db.prepare(`
-    SELECT u.id, u.login, u.senha_hash, u.ativo, p.codigo AS papel
+    SELECT u.id, u.login, u.senha_hash, u.ativo, u.deve_trocar_senha, p.codigo AS papel
     FROM usuarios u
     JOIN papeis p ON p.id = u.papel_id
     WHERE u.login = ?1
@@ -52,6 +52,7 @@ export async function findUserForLogin(db, login) {
   return {
     ...user,
     ativo: user.ativo === 1,
+    deve_trocar_senha: user.deve_trocar_senha === 1,
     permissoes: new Set((result.results || []).map(row => row.codigo))
   };
 }
@@ -69,7 +70,7 @@ export async function createSession(db, userId, tokenHash, expiresAt) {
 export async function findSessionByTokenHash(db, tokenHash, now = new Date()) {
   const session = await db.prepare(`
     SELECT s.id AS sessao_id, s.token_hash, s.expira_em,
-           u.id, u.login, u.ativo, p.codigo AS papel
+           u.id, u.login, u.ativo, u.deve_trocar_senha, p.codigo AS papel
     FROM sessoes s
     JOIN usuarios u ON u.id = s.usuario_id
     JOIN papeis p ON p.id = u.papel_id
@@ -95,6 +96,7 @@ export async function findSessionByTokenHash(db, tokenHash, now = new Date()) {
     id: session.id,
     login: session.login,
     ativo: session.ativo === 1,
+    deve_trocar_senha: session.deve_trocar_senha === 1,
     papel: session.papel,
     token_hash: session.token_hash,
     expira_em: session.expira_em,
@@ -118,3 +120,20 @@ export function parseBearerAuthorization(header) {
 }
 
 export { MAX_ATTEMPTS, WINDOW_SECONDS };
+
+export async function changePasswordAndRotateSession(db,userId,currentHash,newHash,tokenHash,expiresAt,now=new Date()){
+ const stamp=now.toISOString();
+ const result=await db.batch([
+  db.prepare(`UPDATE usuarios SET senha_hash=?1,deve_trocar_senha=0,atualizado_em=?2
+   WHERE id=?3 AND senha_hash=?4 AND deve_trocar_senha=1 AND ativo=1`)
+   .bind(newHash,stamp,userId,currentHash),
+  db.prepare(`UPDATE sessoes SET revogada_em=?1
+   WHERE usuario_id=?2 AND revogada_em IS NULL AND changes()=1`)
+   .bind(stamp,userId),
+  db.prepare(`INSERT INTO sessoes(usuario_id,token_hash,expira_em)
+   SELECT id,?1,?2 FROM usuarios
+   WHERE id=?3 AND ativo=1 AND deve_trocar_senha=0 AND senha_hash=?4`)
+   .bind(tokenHash,expiresAt,userId,newHash)
+ ]);
+ return Number(result[0]?.meta?.changes||0)===1 && Number(result[2]?.meta?.changes||0)===1;
+}

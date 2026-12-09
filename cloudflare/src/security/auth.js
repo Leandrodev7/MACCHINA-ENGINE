@@ -1,5 +1,5 @@
-import { findUserForLogin, createSession, findSessionByTokenHash, revokeSession, reserveLoginAttempt, clearLoginAttempts } from "../db/identity.js";
-import { verifyPasswordRemote } from "./password-client.js";
+import { findUserForLogin, createSession, findSessionByTokenHash, revokeSession, reserveLoginAttempt, clearLoginAttempts, changePasswordAndRotateSession } from "../db/identity.js";
+import { hashPasswordRemote, verifyPasswordRemote } from "./password-client.js";
 import { generateSessionToken, hashSessionToken, hashLoginAttemptKey } from "./tokens.js";
 
 const SESSION_SECONDS = 1800;
@@ -87,11 +87,43 @@ export async function authenticate(request, env) {
   if (!session) {
     return { response: errorResponse(401, "authentication_error", "Autenticação necessária.", ["headers", "Authorization"]) };
   }
+  const allowedDuringPasswordChange = new Set(["/api/auth/me","/api/auth/trocar-senha","/api/auth/logout"]);
+  if (session.deve_trocar_senha && !allowedDuringPasswordChange.has(new URL(request.url).pathname)) {
+    return { response: errorResponse(403,"password_change_required","Troque sua senha para continuar.",["password"]) };
+  }
   return { session, tokenHash };
+}
+
+async function changePassword(request,env){
+ if(request.method!=="POST")return errorResponse(405,"method_not_allowed","Método não permitido.",["method"]);
+ const auth=await authenticate(request,env);if(auth.response)return auth.response;
+ const body=await readJson(request);
+ if(!body||Object.keys(body).some(k=>!["senha_atual","senha_nova"].includes(k))||
+  typeof body.senha_atual!=="string"||typeof body.senha_nova!=="string"||
+  body.senha_atual.length<1||body.senha_atual.length>128||
+  body.senha_nova.length<8||body.senha_nova.length>128||
+  !/\\p{L}/u.test(body.senha_nova)||!/\\p{N}/u.test(body.senha_nova)||! /[^\\p{L}\\p{N}]/u.test(body.senha_nova)){
+  return errorResponse(422,"validation_error","A nova senha deve conter letras, números e caractere especial.");
+ }
+ if(body.senha_atual===body.senha_nova)return errorResponse(422,"validation_error","A nova senha deve ser diferente da senha atual.");
+ const user=await findUserForLogin(env.DB,auth.session.login);
+ if(!user||!user.ativo)return errorResponse(401,"authentication_error","Sessão inválida.");
+ let currentValid=false;
+ try{currentValid=await verifyPasswordRemote(env,body.senha_atual,user.senha_hash);}
+ catch{return errorResponse(503,"password_service_unavailable","Serviço de senha temporariamente indisponível.");}
+ if(!currentValid)return errorResponse(422,"invalid_current_password","Senha atual incorreta.",["body","senha_atual"]);
+ let newHash;
+ try{newHash=await hashPasswordRemote(env,body.senha_nova);}
+ catch{return errorResponse(503,"password_service_unavailable","Serviço de senha temporariamente indisponível.");}
+ const token=generateSessionToken(),expiresAt=new Date(Date.now()+SESSION_SECONDS*1000).toISOString();
+ const changed=await changePasswordAndRotateSession(env.DB,user.id,user.senha_hash,newHash,await hashSessionToken(token),expiresAt);
+ if(!changed)return errorResponse(409,"password_change_conflict","A senha foi alterada em outra sessão. Entre novamente.");
+ return Response.json({token,tipo:"Bearer",expira_em:expiresAt},{headers:{"Cache-Control":"no-store"}});
 }
 
 export async function authRoute(request, env, pathname) {
   if (pathname === "/api/auth/login") return login(request, env);
+  if (pathname === "/api/auth/trocar-senha") return changePassword(request,env);
 
   if (pathname === "/api/auth/me") {
     if (request.method !== "GET") return errorResponse(405, "method_not_allowed", "Método não permitido.", ["method"]);
@@ -102,6 +134,7 @@ export async function authRoute(request, env, pathname) {
       id: session.id,
       login: session.login,
       ativo: session.ativo,
+      deve_trocar_senha: session.deve_trocar_senha,
       papel: session.papel,
       permissoes: [...session.permissoes].sort()
     }, { headers: { "Cache-Control": "no-store" } });
