@@ -112,8 +112,8 @@ test("busca por ID, SKU e código de barras respeita status ativo", async () => 
 test("lista aplica filtros, paginação e ordenação permitida", async () => {
   const db = createD1TestAdapter();
   const userId = seedUser(db);
-  await createProduct(db, product());
-  await createProduct(db, product({ nome: "Filtro de óleo", sku: "FILT-002", codigo_barras: null }));
+  await createProduct(db, product(), userId);
+  await createProduct(db, product({ nome: "Filtro de óleo", sku: "FILT-002", codigo_barras: null }), userId);
   const result = await listProducts(db, { nome: "FILTRO", limit: 1, offset: 0, ordenar_por: "sku", direcao: "desc" });
   assert.equal(result.total, 1);
   assert.equal(result.itens.length, 1);
