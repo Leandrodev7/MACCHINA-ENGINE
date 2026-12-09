@@ -99,7 +99,10 @@ export async function createProduct(db, input, userId) {
     db.prepare(`
       INSERT INTO produtos
         (nome, sku, codigo_barras, descricao, categoria_id, marca_id, fabricante_id, criado_em, atualizado_em)
-      VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8)
+      SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8
+      WHERE (?5 IS NULL OR EXISTS (SELECT 1 FROM categorias WHERE id = ?5 AND ativo = 1))
+        AND (?6 IS NULL OR EXISTS (SELECT 1 FROM marcas WHERE id = ?6 AND ativo = 1))
+        AND (?7 IS NULL OR EXISTS (SELECT 1 FROM fabricantes WHERE id = ?7 AND ativo = 1))
     `).bind(
       values.nome, values.sku, values.codigo_barras, values.descricao,
       values.categoria_id, values.marca_id, values.fabricante_id, stamp
@@ -110,7 +113,11 @@ export async function createProduct(db, input, userId) {
     `).bind(userId, stamp)
   ];
   try {
-    await db.batch(statements);
+    const result = await db.batch(statements);
+    if (Number(result[0]?.meta?.changes || 0) !== 1) {
+      await ensureReferences(db, values);
+      throw new ProductError("reference_changed_during_write");
+    }
   } catch (error) {
     if (String(error?.message || "").includes("produtos.sku") ||
         String(error?.message || "").includes("uq_produtos_sku")) {
@@ -211,6 +218,9 @@ export async function updateProduct(db, productId, input, userId) {
           nome = ?1, sku = ?2, codigo_barras = ?3, descricao = ?4,
           categoria_id = ?5, marca_id = ?6, fabricante_id = ?7, atualizado_em = ?8
         WHERE id = ?9
+          AND (?5 IS NULL OR ?5 = categoria_id OR EXISTS (SELECT 1 FROM categorias WHERE id = ?5 AND ativo = 1))
+          AND (?6 IS NULL OR ?6 = marca_id OR EXISTS (SELECT 1 FROM marcas WHERE id = ?6 AND ativo = 1))
+          AND (?7 IS NULL OR ?7 = fabricante_id OR EXISTS (SELECT 1 FROM fabricantes WHERE id = ?7 AND ativo = 1))
       `).bind(
         values.nome, values.sku, values.codigo_barras, values.descricao,
         values.categoria_id, values.marca_id, values.fabricante_id, stamp, productId
@@ -220,7 +230,12 @@ export async function updateProduct(db, productId, input, userId) {
         SELECT ?1, 'atualizado', ?2, ?3 WHERE changes() = 1
       `).bind(productId, userId, stamp)
     ]);
-    if (Number(result[0]?.meta?.changes || 0) !== 1) return null;
+    if (Number(result[0]?.meta?.changes || 0) !== 1) {
+      const stillExists = await getProductById(db, productId, true);
+      if (!stillExists) return null;
+      await ensureReferences(db, values, changed);
+      throw new ProductError("reference_changed_during_write");
+    }
   } catch (error) {
     if (String(error?.message || "").includes("produtos.sku") ||
         String(error?.message || "").includes("uq_produtos_sku")) {
@@ -254,7 +269,7 @@ export async function deactivateProduct(db, productId, reason, userId) {
     db.prepare(`
       UPDATE compatibilidades SET ativo = 0, desativado_por_usuario_id = ?1,
         desativado_em = ?2, motivo_desativacao = 'produto desativado'
-      WHERE produto_id = ?3 AND ativo = 1 AND changes() >= 0
+      WHERE produto_id = ?3 AND ativo = 1 AND changes() = 1
     `).bind(userId, stamp, productId)
   ]);
 
