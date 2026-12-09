@@ -37,7 +37,7 @@ import { productsRoute } from "./routes/products.js";
 import { referencesRoute } from "./routes/references.js";
 import { stockRoute } from "./routes/stock.js";
 import { vehiclesRoute } from "./routes/vehicles.js";
-import { stockRoute } from "./routes/stock.js";
+
 
 async function handleApi(request, env) {
   const url = new URL(request.url);
