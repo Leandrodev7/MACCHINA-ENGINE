@@ -115,3 +115,9 @@ test("históricos de veículo e compatibilidade são append-only",async()=>{
  assert.throws(()=>db.raw.prepare("DELETE FROM compatibilidade_historico WHERE compatibilidade_id=?").run(c.id),/append-only/);
  db.close();
 });
+
+test("rejeita filtro de veículo acima do limite LIKE do D1",async()=>{
+ const db=createD1TestAdapter();
+ await assert.rejects(()=>listVehicles(db,{marca:"a".repeat(60)}),e=>e instanceof VehicleError&&e.code==="search_too_long");
+ db.close();
+});

@@ -149,3 +149,9 @@ test("histórico e versões de orçamento são append-only",async()=>{
  assert.throws(()=>db.raw.prepare("DELETE FROM orcamento_versoes WHERE orcamento_id=?").run(created.id),/append-only/);
  db.close();
 });
+
+test("rejeita filtro de orçamento acima do limite LIKE do D1",async()=>{
+ const db=createD1TestAdapter();
+ await assert.rejects(()=>listQuotes(db,{cliente_nome:"a".repeat(60)}),e=>e instanceof QuoteError&&e.code==="search_too_long");
+ db.close();
+});

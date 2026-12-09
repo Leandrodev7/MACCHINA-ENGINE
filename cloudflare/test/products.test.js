@@ -206,3 +206,9 @@ test("não reativa produto que já está ativo", async () => {
     error => error instanceof ProductError && error.code === "already_active");
   db.close();
 });
+
+test("rejeita filtro de nome acima do limite LIKE do D1",async()=>{
+ const db=createD1TestAdapter();
+ await assert.rejects(()=>listProducts(db,{nome:"a".repeat(60)}),e=>e instanceof ProductError&&e.code==="search_too_long");
+ db.close();
+});

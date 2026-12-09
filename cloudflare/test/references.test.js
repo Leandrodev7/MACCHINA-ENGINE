@@ -132,3 +132,9 @@ test("não desativa duas vezes nem reativa registro ativo", async () => {
     error => error instanceof ReferenceError && error.code === "already_inactive");
   db.close();
 });
+
+test("rejeita filtro de referência acima do limite LIKE do D1",async()=>{
+ const db=createD1TestAdapter();
+ await assert.rejects(()=>listReferences(db,"marcas",{nome:"a".repeat(60)}),e=>e instanceof ReferenceError&&e.code==="search_too_long");
+ db.close();
+});
