@@ -148,3 +148,12 @@ test("prefixos parecidos não são tratados como rotas válidas", async () => {
   const response = await worker.fetch(request("/api/veiculos-falso"), {});
   assert.equal(response.status, 404);
 });
+
+test("gestão de usuários exige D1 e permissão administrativa", async () => {
+  const noDb = await worker.fetch(request("/api/usuarios/"), {});
+  assert.equal(noDb.status, 503);
+  const db = { prepare() { throw new Error("consulta não esperada sem token"); } };
+  const response = await worker.fetch(request("/api/usuarios/"), { DB: db });
+  assert.equal(response.status, 401);
+  assert.ok(response.headers.get("content-security-policy"));
+});
