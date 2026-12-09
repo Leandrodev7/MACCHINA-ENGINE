@@ -49,17 +49,18 @@ export async function vehiclesRoute(request,env,pathname,url){
     if(pathname.startsWith("/api/veiculos")){
       const parts=pathname.split("/").filter(Boolean);
       if(parts.length===2||parts.length===3&&parts[2]===""){
-        if(request.method!=="GET")return fail(405,"method_not_allowed","Método não permitido.",["method"]);
-        const auth=await requirePermission(request,env,VEHICLE_READ);if(auth.response)return auth.response;
-        const limit=Number(url.searchParams.get("limit")||20),offset=Number(url.searchParams.get("offset")||0);
-        if(!Number.isSafeInteger(limit)||limit<1||limit>100||!Number.isSafeInteger(offset)||offset<0)return fail(422,"validation_error","Paginação inválida.",["query"]);
-        return json(await listVehicles(env.DB,{marca:url.searchParams.get("marca"),modelo:url.searchParams.get("modelo"),incluir_inativos:url.searchParams.get("incluir_inativos")==="true",limit,offset}));
-      }
-      if(parts.length===2||parts.length===3&&parts[2]===""){
-        if(request.method!=="POST")return fail(405,"method_not_allowed","Método não permitido.",["method"]);
-        const auth=await requirePermission(request,env,VEHICLE_MANAGE);if(auth.response)return auth.response;
-        const data=await body(request);if(!data)return fail(422,"validation_error","Corpo inválido.");
-        return json(await createVehicle(env.DB,data,auth.session.id),201);
+        if(request.method==="GET"){
+          const auth=await requirePermission(request,env,VEHICLE_READ);if(auth.response)return auth.response;
+          const limit=Number(url.searchParams.get("limit")||20),offset=Number(url.searchParams.get("offset")||0);
+          if(!Number.isSafeInteger(limit)||limit<1||limit>100||!Number.isSafeInteger(offset)||offset<0)return fail(422,"validation_error","Paginação inválida.",["query"]);
+          return json(await listVehicles(env.DB,{marca:url.searchParams.get("marca"),modelo:url.searchParams.get("modelo"),incluir_inativos:url.searchParams.get("incluir_inativos")==="true",limit,offset}));
+        }
+        if(request.method==="POST"){
+          const auth=await requirePermission(request,env,VEHICLE_MANAGE);if(auth.response)return auth.response;
+          const data=await body(request);if(!data)return fail(422,"validation_error","Corpo inválido.");
+          return json(await createVehicle(env.DB,data,auth.session.id),201);
+        }
+        return fail(405,"method_not_allowed","Método não permitido.",["method"]);
       }
       const vehicleId=id(parts[2]||"");
       if(!vehicleId)return fail(422,"validation_error","Identificador inválido.",["path","veiculo_id"]);
