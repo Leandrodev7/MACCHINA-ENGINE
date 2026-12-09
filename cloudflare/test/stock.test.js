@@ -181,6 +181,6 @@ test("listagem, resumo e conferência expõem projeção consistente", async () 
   assert.equal(summary.produtos_com_saldo,1);
   assert.equal(summary.saldo_total,10);
   assert.equal(summary.movimentacoes_recentes.length,1);
-  assert.equal((await stockReconciliation(db,999)).consistente,undefined);
+  assert.equal(await stockReconciliation(db,999),null);
   db.close();
 });
