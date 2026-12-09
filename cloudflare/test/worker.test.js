@@ -127,3 +127,24 @@ test("resumo de estoque exige autenticação no servidor", async () => {
   assert.equal(response.status, 401);
   assert.ok(response.headers.get("content-security-policy"));
 });
+
+test("veículos exigem autenticação e D1", async () => {
+  const noDb = await worker.fetch(request("/api/veiculos/"), {});
+  assert.equal(noDb.status, 503);
+  const db = { prepare() { throw new Error("consulta não esperada sem token"); } };
+  const response = await worker.fetch(request("/api/veiculos/"), { DB: db });
+  assert.equal(response.status, 401);
+  assert.ok(response.headers.get("content-security-policy"));
+});
+
+test("compatibilidade exige permissão de leitura no servidor", async () => {
+  const db = { prepare() { throw new Error("consulta não esperada sem token"); } };
+  const response = await worker.fetch(request("/api/compatibilidade/produtos/1"), { DB: db });
+  assert.equal(response.status, 401);
+  assert.ok(response.headers.get("content-security-policy"));
+});
+
+test("prefixos parecidos não são tratados como rotas válidas", async () => {
+  const response = await worker.fetch(request("/api/veiculos-falso"), {});
+  assert.equal(response.status, 404);
+});
