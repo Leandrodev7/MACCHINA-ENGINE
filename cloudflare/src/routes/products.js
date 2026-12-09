@@ -28,6 +28,7 @@ function productError(error) {
     invalid_body: [422, "Dados do produto inválidos."],
     unknown_field: [422, "Campo não permitido."],
     invalid_nome: [422, "O nome deve ter entre 2 e 150 caracteres."],
+    search_too_long: [422, "Pesquisa longa demais; reduza o termo."],
     invalid_sku: [422, "O SKU deve ter entre 3 e 40 caracteres e conter apenas letras, números e hífen."],
     invalid_codigo_barras: [422, "Código de barras inválido."],
     invalid_descricao: [422, "Descrição inválida."],

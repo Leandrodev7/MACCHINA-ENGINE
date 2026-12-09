@@ -37,6 +37,7 @@ async function body(request) {
 function error(error) {
   const map = {
     invalid_entity: [404, "not_found", "Entidade de referência inválida."],
+    search_too_long: [422, "validation_error", "Pesquisa longa demais; reduza o termo."],
     invalid_name: [422, "validation_error", "O nome deve ter entre 2 e 120 caracteres."],
     duplicate_name: [409, "value_error", "Já existe um registro com este nome."],
     invalid_reason: [422, "validation_error", "O motivo deve ter entre 3 e 500 caracteres."],

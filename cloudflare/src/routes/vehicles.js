@@ -24,6 +24,7 @@ async function body(request){
 function mapError(error){
   const errors={
     invalid_body:[422,"Dados inválidos."],unknown_field:[422,"Campo não permitido."],
+    search_too_long:[422,"Pesquisa longa demais; reduza o termo."],
     invalid_marca:[422,"Marca deve ter entre 2 e 120 caracteres."],
     invalid_modelo:[422,"Modelo deve ter entre 1 e 120 caracteres."],
     invalid_versao:[422,"Versão inválida."],invalid_years:[422,"Faixa de anos inválida."],
