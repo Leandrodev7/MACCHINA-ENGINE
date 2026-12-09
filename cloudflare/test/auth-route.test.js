@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 import worker from "../src/index.js";
 import { createUser } from "../src/db/users.js";
+import { hashPassword,verifyPassword } from "../src/security/password.js";
 
 const migration=readFileSync(fileURLToPath(new URL("../migrations/0001_identity_catalog.sql",import.meta.url)),"utf8");
 function createD1TestAdapter(){
@@ -31,6 +32,17 @@ function createD1TestAdapter(){
   close(){sqlite.close();},raw:sqlite
  };
 }
+const argonEnv = {
+ ARGON_FUNCTION_URL:"https://argon.example/",
+ ARGON_FUNCTION_KEY:"test-service-key-0123456789abcdef0123456789",
+ ARGON_FETCH:async(_url,init)=>{
+  assert.equal(init.headers.Authorization,"Bearer test-service-key-0123456789abcdef0123456789");
+  const payload=JSON.parse(init.body);
+  if(payload.operation==="verify")return Response.json({valid:await verifyPassword(payload.password,payload.hash)});
+  if(payload.operation==="hash")return Response.json({hash:await hashPassword(payload.password)});
+  return Response.json({error:"invalid_request"},{status:422});
+ }
+};
 const request=(path,method="GET",body=null,headers={})=>new Request(`https://macchina.example${path}`,{
  method,headers:body?{"Content-Type":"application/json",...headers}:headers,
  body:body?JSON.stringify(body):undefined
@@ -39,7 +51,7 @@ const request=(path,method="GET",body=null,headers={})=>new Request(`https://mac
 test("login cria sessão hash-only, autentica, retorna permissões e revoga no logout",async()=>{
  const db=createD1TestAdapter();
  const user=await createUser(db,{login:"admin",senha:"SenhaForte123!",papel:"administrador"});
- const login=await worker.fetch(request("/api/auth/login","POST",{login:"admin",senha:"SenhaForte123!"}),{DB:db});
+ const login=await worker.fetch(request("/api/auth/login","POST",{login:"admin",senha:"SenhaForte123!"}),{DB:db,...argonEnv});
  assert.equal(login.status,200);
  assert.ok(login.headers.get("content-security-policy"));
  const payload=await login.json();
@@ -61,7 +73,7 @@ test("login cria sessão hash-only, autentica, retorna permissões e revoga no l
 test("login inválido retorna erro genérico e não cria sessão",async()=>{
  const db=createD1TestAdapter();
  await createUser(db,{login:"admin",senha:"SenhaForte123!",papel:"administrador"});
- const response=await worker.fetch(request("/api/auth/login","POST",{login:"admin",senha:"SenhaErrada123!"}),{DB:db});
+ const response=await worker.fetch(request("/api/auth/login","POST",{login:"admin",senha:"SenhaErrada123!"}),{DB:db,...argonEnv});
  assert.equal(response.status,401);
  const body=await response.json();
  assert.equal(body.detail[0].msg,"Credenciais inválidas.");
